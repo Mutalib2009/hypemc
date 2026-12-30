@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HypeMC Panel — Minecraft Bot Kontrol</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Giris / Kayit Ekrani -->
+  <main id="authView" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand auth-brand">
+        <div class="brand-mark">HM</div>
+        <div>
+          <h1>HypeMC <span>Panel</span></h1>
+          <p>Gerçek zamanlı Minecraft bot kontrol merkezi</p>
+        </div>
+      </div>
+
+      <div class="tab-switch" role="tablist">
+        <button type="button" id="loginTab" class="tab-btn active" role="tab" aria-selected="true">Giriş Yap</button>
+        <button type="button" id="registerTab" class="tab-btn" role="tab" aria-selected="false">Kayıt Ol</button>
+      </div>
+
+      <div id="authError" class="alert alert-error hidden"></div>
+
+      <form id="loginForm" class="form-stack">
+        <label class="field">
+          <span>Kullanıcı Adı veya E-posta</span>
+          <input type="text" id="loginIdentifier" placeholder="ornek@mail.com" required autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>Şifre</span>
+          <input type="password" id="loginPassword" placeholder="••••••" required autocomplete="current-password" />
+        </label>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">Giriş Yap</button>
+      </form>
+
+      <form id="registerForm" class="form-stack hidden">
+        <label class="field">
+          <span>Kullanıcı Adı</span>
+          <input type="text" id="regUsername" placeholder="hype_user" minlength="3" maxlength="20" required autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>E-posta</span>
+          <input type="email" id="regEmail" placeholder="ornek@mail.com" required autocomplete="email" />
+        </label>
+        <label class="field">
+          <span>Şifre (en az 6 karakter)</span>
+          <input type="password" id="regPassword" placeholder="••••••" minlength="6" maxlength="128" required autocomplete="new-password" />
+        </label>
+        <button type="submit" id="registerSubmitBtn" class="btn btn-primary btn-block">Hesap Oluştur</button>
+      </form>
+
+      <p class="auth-note">İlk kayıt olan hesap otomatik olarak yönetici (admin) yetkisi alır.</p>
+    </section>
+  </main>
+
+  <!-- Ana Panel -->
+  <div id="appView" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark sm">HM</div>
+        <div class="brand-text">
+          <strong>HypeMC <span>Panel</span></strong>
+          <small id="socketBadge" class="socket-status offline">Bağlantı yok</small>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="user-pill">
+          <span id="userDisplayName">Kullanıcı</span>
+          <span id="userRoleBadge" class="role-badge">user</span>
+        </div>
+        <button type="button" id="refreshBtn" class="btn btn-ghost btn-sm" title="Yenile">Yenile</button>
+        <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm">Çıkış</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Ozet Istatistikler -->
+      <section class="summary-grid" aria-label="Özet">
+        <div class="summary-card">
+          <span class="label">Toplam Bot</span>
+          <strong id="statTotalBots">0</strong>
+        </div>
+        <div class="summary-card accent-green">
+          <span class="label">Çevrimiçi</span>
+          <strong id="statOnlineBots">0</strong>
+        </div>
+        <div class="summary-card accent-amber">
+          <span class="label">Bağlanıyor</span>
+          <strong id="statPendingBots">0</strong>
+        </div>
+        <div class="summary-card accent-cyan">
+          <span class="label">Kota</span>
+          <strong id="statQuota">0 / 3</strong>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <!-- Bot Listesi -->
+        <aside class="panel bot-list-panel">
+          <div class="panel-head">
+            <h2>Botlarım</h2>
+            <button type="button" id="newBotBtn" class="btn btn-primary btn-sm">+ Yeni Bot</button>
+          </div>
+          <div id="botList" class="bot-list"></div>
+          <div id="botListEmpty" class="empty-state hidden">
+            <p>Henüz bot oluşturmadın.</p>
+            <button type="button" id="emptyCreateBtn" class="btn btn-primary btn-sm">İlk Botunu Oluştur</button>
+          </div>
+        </aside>
+
+        <!-- Secili Bot ve Canli Konsol -->
+        <section class="panel detail-panel">
+          <div id="noBotSelected" class="empty-state detail-empty">
+            <h3>Bir bot seç</h3>
+            <p>Sol listeden bir bot seçtiğinde canlı konsol, anlık can/açlık/konum verileri ve kontrol butonları burada açılır.</p>
+          </div>
+
+          <div id="botDetailContent" class="hidden">
+            <div class="detail-head">
+              <div>
+                <div class="title-row">
+                  <h2 id="detailBotName">Bot</h2>
+                  <span id="detailStatusBadge" class="status-badge status-stopped">Durdu</span>
+                </div>
+                <p id="detailBotMeta" class="muted-meta">host:25565 · auto · offline</p>
+              </div>
+              <div class="control-bar">
+                <button type="button" id="startBtn" class="btn btn-success btn-sm">Başlat</button>
+                <button type="button" id="stopBtn" class="btn btn-danger btn-sm">Durdur</button>
+                <button type="button" id="restartBtn" class="btn btn-warning btn-sm">Yeniden</button>
+                <button type="button" id="editBtn" class="btn btn-ghost btn-sm">Düzenle</button>
+                <button type="button" id="deleteBtn" class="btn btn-ghost-danger btn-sm">Sil</button>
+              </div>
+            </div>
+
+            <div id="botErrorBox" class="alert alert-error hidden"></div>
+
+            <!-- Canli Telemetri -->
+            <div class="telemetry-grid">
+              <div class="metric">
+                <span class="label">Can</span>
+                <strong id="telHealth">-</strong>
+              </div>
+              <div class="metric">
+                <span class="label">Açlık</span>
+                <strong id="telFood">-</strong>
+              </div>
+              <div class="metric">
+                <span class="label">Ping</span>
+                <strong id="telPing">-</strong>
+              </div>
+              <div class="metric">
+                <span class="label">Çalışma Süresi</span>
+                <strong id="telUptime">0sn</strong>
+              </div>
+              <div class="metric span-2">
+                <span class="label">Konum (X, Y, Z)</span>
+                <strong id="telPosition">-</strong>
+              </div>
+              <div class="metric span-2">
+                <span class="label">Mod / Boyut</span>
+                <strong id="telWorld">-</strong>
+              </div>
+            </div>
+
+            <!-- Canli Konsol -->
+            <div class="console-section">
+              <div class="console-head">
+                <div class="console-title">
+                  <h3>Canlı Konsol</h3>
+                  <span id="logCountBadge" class="pill-count">0</span>
+                </div>
+                <div class="console-tools">
+                  <select id="logFilterSelect" class="mini-select" aria-label="Log filtresi">
+                    <option value="all">Tümü</option>
+                    <option value="chat">Sohbet</option>
+                    <option value="system">Sistem</option>
+                    <option value="warn">Uyarı</option>
+                    <option value="error">Hata</option>
+                  </select>
+                  <button type="button" id="clearLogsBtn" class="btn btn-ghost btn-xs">Temizle</button>
+                </div>
+              </div>
+
+              <div id="consoleOutput" class="console-box" aria-live="polite"></div>
+
+              <div class="quick-chips">
+                <button type="button" class="chip" data-cmd="/list">/list</button>
+                <button type="button" class="chip" data-cmd="/help">/help</button>
+                <button type="button" class="chip" data-cmd="Selam!">Selam!</button>
+              </div>
+
+              <form id="chatForm" class="chat-bar">
+                <input type="text" id="chatInput" maxlength="256" placeholder="Mesaj veya /komut yaz..." autocomplete="off" />
+                <button type="submit" id="chatSendBtn" class="btn btn-primary btn-sm">Gönder</button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Bot Olusturma / Duzenleme Modali -->
+  <div id="botModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">Yeni Bot Oluştur</h3>
+        <button type="button" id="closeModalBtn" class="icon-close" aria-label="Kapat">×</button>
+      </div>
+
+      <div id="modalError" class="alert alert-error hidden"></div>
+
+      <form id="botForm" class="form-stack">
+        <input type="hidden" id="botIdField" />
+
+        <label class="field">
+          <span>Panel Bot Adı</span>
+          <input type="text" id="botNameField" maxlength="40" placeholder="Örn: AFK Bot 1" required />
+        </label>
+
+        <div class="form-row">
+          <label class="field grow">
+            <span>Sunucu IP / Host</span>
+            <input type="text" id="botHostField" maxlength="253" placeholder="ornek.aternos.me" required />
+          </label>
+          <label class="field port-field">
+            <span>Port</span>
+            <input type="number" id="botPortField" min="1" max="65535" value="25565" required />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="field grow">
+            <span>Oyun İçi Adı (Username)</span>
+            <input type="text" id="botUsernameField" maxlength="120" placeholder="HypeBot01" required />
+          </label>
+          <label class="field grow">
+            <span>Sürüm</span>
+            <input type="text" id="botVersionField" list="versionOptions" value="auto" placeholder="auto" />
+            <datalist id="versionOptions">
+              <option value="auto"></option>
+              <option value="1.21.4"></option>
+              <option value="1.21.1"></option>
+              <option value="1.20.4"></option>
+              <option value="1.20.1"></option>
+              <option value="1.19.4"></option>
+              <option value="1.16.5"></option>
+              <option value="1.12.2"></option>
+              <option value="1.8.9"></option>
+            </datalist>
+          </label>
+        </div>
+
+        <div class="form-row align-center">
+          <label class="field grow">
+            <span>Doğrulama Türü</span>
+            <select id="botAuthTypeField">
+              <option value="offline">Offline (Cracked)</option>
+              <option value="microsoft">Microsoft Hesabı</option>
+            </select>
+          </label>
+
+          <label class="check-field">
+            <input type="checkbox" id="botAutoReconnectField" checked />
+            <span>Otomatik yeniden bağlan</span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn btn-ghost">İptal</button>
+          <button type="submit" id="saveBotBtn" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
