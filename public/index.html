@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>HypeMC Panel — Minecraft Bot Kontrol</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=2" />
 </head>
 <body>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
@@ -26,6 +26,7 @@
       </div>
 
       <div id="authError" class="alert alert-error hidden"></div>
+      <div id="diagBox" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fecaca;font-size:13px;word-break:break-word;"></div>
 
       <form id="loginForm" class="form-stack">
         <label class="field">
@@ -282,7 +283,58 @@
     </div>
   </div>
 
+  <script>
+    (function () {
+      function showDiag(msg) {
+        var box = document.getElementById('diagBox');
+        if (!box) return;
+        box.style.display = 'block';
+        var line = document.createElement('div');
+        line.textContent = msg;
+        box.appendChild(line);
+      }
+
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+          showDiag('Yuklenemedi: ' + (t.src || t.href || t.tagName));
+          return;
+        }
+        var file = e.filename ? e.filename.split('/').pop().split('?')[0] : '';
+        var loc = file ? ' [' + file + ':' + (e.lineno || 0) + ']' : '';
+        showDiag('JS Hata' + loc + ': ' + (e.message || 'Bilinmeyen hata'));
+      }, true);
+
+      window.addEventListener('unhandledrejection', function (e) {
+        var reason = e && e.reason ? (e.reason.message || String(e.reason)) : 'Bilinmeyen hata';
+        showDiag('Promise Hata: ' + reason);
+      });
+
+      var lt = document.getElementById('loginTab');
+      var rt = document.getElementById('registerTab');
+      var lf = document.getElementById('loginForm');
+      var rf = document.getElementById('registerForm');
+      if (lt && rt && lf && rf) {
+        lt.onclick = function () {
+          lt.classList.add('active');
+          lt.setAttribute('aria-selected', 'true');
+          rt.classList.remove('active');
+          rt.setAttribute('aria-selected', 'false');
+          lf.classList.remove('hidden');
+          rf.classList.add('hidden');
+        };
+        rt.onclick = function () {
+          rt.classList.add('active');
+          rt.setAttribute('aria-selected', 'true');
+          lt.classList.remove('active');
+          lt.setAttribute('aria-selected', 'false');
+          rf.classList.remove('hidden');
+          lf.classList.add('hidden');
+        };
+      }
+    })();
+  </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=2"></script>
 </body>
 </html>
