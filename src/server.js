@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('path');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -17,34 +18,23 @@ const io = new Server(server, {
 
 const botManager = new BotManager(io);
 const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 app.use(express.json({ limit: '100kb' }));
 
-app.get('/', (req, res) => {
+// Web panel statik dosyalari (public/index.html, styles.css, app.js)
+app.use(express.static(PUBLIC_DIR));
+
+app.get('/api/status', (req, res) => {
   res.json({
     name: 'HypeMC Panel',
     status: 'ok',
-    step: 3,
+    step: 4,
+    ui: 'ready',
     db: 'ready',
     botManager: 'ready',
     node: process.version,
-    uptimeSeconds: Math.floor(process.uptime()),
-    endpoints: [
-      'GET /health',
-      'POST /api/auth/register',
-      'POST /api/auth/login',
-      'GET /api/auth/me',
-      'GET /api/bots',
-      'POST /api/bots',
-      'GET /api/bots/:id',
-      'PATCH /api/bots/:id',
-      'DELETE /api/bots/:id',
-      'POST /api/bots/:id/start',
-      'POST /api/bots/:id/stop',
-      'POST /api/bots/:id/restart',
-      'POST /api/bots/:id/chat',
-      'GET /api/bots/:id/logs'
-    ]
+    uptimeSeconds: Math.floor(process.uptime())
   });
 });
 
@@ -128,6 +118,27 @@ io.on('connection', (socket) => {
   });
 });
 
+// Express 5 uyumlu SPA yedek yonlendiricisi (API ve dosya uzantilari disindaki GET istekleri)
+app.use((req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    req.path !== '/api' &&
+    !req.path.startsWith('/api/') &&
+    !req.path.startsWith('/socket.io/') &&
+    !path.extname(req.path)
+  ) {
+    return res.sendFile(path.join(PUBLIC_DIR, 'index.html'), (err) => {
+      if (!err) return;
+      if (res.headersSent) return next(err);
+      if (err.code === 'ENOENT') {
+        return res.status(404).json({ error: 'public/index.html bulunamadi' });
+      }
+      return next(err);
+    });
+  }
+  return next();
+});
+
 // Bozuk JSON isteklerini yakala
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
@@ -148,7 +159,7 @@ async function start() {
   await initDb();
   botManager.resetAllStatusesOnBoot();
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[HypeMC Panel] Port ${PORT} uzerinde calisiyor (Adim 3)`);
+    console.log(`[HypeMC Panel] Port ${PORT} uzerinde calisiyor (Adim 4)`);
   });
 }
 
