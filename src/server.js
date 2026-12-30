@@ -99,4 +99,91 @@ io.use((socket, next) => {
 });
 
 // Kullaniciya ozel odalar ve canli sohbet/komut dinleyicisi
-io.on('connection', (socket)
+io.on('connection', (socket) => {
+  const userRoom = `user:${socket.user.id}`;
+  socket.join(userRoom);
+  console.log(`[Socket] Baglandi: ${socket.user.username} (${socket.id})`);
+
+  socket.on('bot:chat', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    try {
+      const botId = payload && typeof payload.botId === 'string' ? payload.botId : '';
+      const message = payload && typeof payload.message === 'string' ? payload.message : '';
+      const bot = get('SELECT id FROM bots WHERE id = ? AND user_id = ?', [botId, socket.user.id]);
+      if (!bot) {
+        return reply({ ok: false, error: 'Bot bulunamadi.' });
+      }
+      const result = botManager.sendChat(bot.id, message);
+      return reply({ ok: true, ...result });
+    } catch (err) {
+      return reply({
+        ok: false,
+        error: err && err.message ? err.message : 'Mesaj gonderilemedi.'
+      });
+    }
+  });
+
+  socket.on('disconnect', () => {
+    console.log(`[Socket] Ayrildi: ${socket.user.username} (${socket.id})`);
+  });
+});
+
+// Bozuk JSON isteklerini yakala
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Gecersiz JSON formati' });
+  }
+  console.error('[Sunucu Hatasi]:', err);
+  return res.status(500).json({ error: 'Beklenmeyen sunucu hatasi' });
+});
+
+// Express 5 uyumlu genel 404 yakalayici
+app.use((req, res) => {
+  res.status(404).json({ error: 'Endpoint bulunamadi' });
+});
+
+let isShuttingDown = false;
+
+async function start() {
+  await initDb();
+  botManager.resetAllStatusesOnBoot();
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`[HypeMC Panel] Port ${PORT} uzerinde calisiyor (Adim 3)`);
+  });
+}
+
+function shutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`[HypeMC Panel] ${signal} alindi, botlar kapatiliyor ve veritabani kaydediliyor...`);
+
+  const forceTimer = setTimeout(() => process.exit(1), 5000);
+  if (typeof forceTimer.unref === 'function') forceTimer.unref();
+
+  try {
+    botManager.shutdownAll();
+  } catch (err) {
+    console.error('[Shutdown Bot Hatasi]:', err);
+  }
+
+  try {
+    closeDb();
+  } catch (err) {
+    console.error('[Shutdown DB Hatasi]:', err);
+  }
+
+  io.close();
+  server.close(() => process.exit(0));
+}
+
+process.on('unhandledRejection', (err) => {
+  console.error('[UnhandledRejection]:', err);
+});
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+start().catch((err) => {
+  console.error('[HypeMC Panel] Baslatma hatasi:', err);
+  process.exit(1);
+});
