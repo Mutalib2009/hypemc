@@ -1,0 +1,21 @@
+{
+  "name": "hypemc-panel",
+  "version": "1.0.0",
+  "description": "Cok kullanicili profesyonel Minecraft bot kontrol paneli",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mineflayer": "^4.39.1",
+    "socket.io": "^4.8.4",
+    "sql.js": "^1.17.0"
+  }
+}
