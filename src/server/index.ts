@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import Fastify from 'fastify';
-import cors from '@fastify/cors';
+import Fastify, { type FastifyRequest } from 'fastify';
+import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { NotificationService } from '../core/automation/notifier.js';
 import { RulesEngine } from '../core/automation/rules-engine.js';
@@ -111,20 +111,25 @@ async function bootstrap() {
     bodyLimit: 1024 * 1024,
   });
 
-  await app.register(cors, {
-    origin: (origin, cb) => {
-      if (!origin) return cb(null, true);
-      if (
-        origin.startsWith('http://127.0.0.1') ||
-        origin.startsWith('http://localhost') ||
-        config.allowedOrigins.includes(origin)
-      ) {
-        return cb(null, true);
-      }
-      cb(new Error('CORS reddedildi'), false);
-    },
-    credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Panel-Token'],
+  // The origin check guards the API only. The HUD's own pages are public, and rejecting a
+  // foreign Origin there turned plain page requests into 500s.
+  await app.register(cors, () => (req: FastifyRequest, done: (err: Error | null, options: FastifyCorsOptions) => void) => {
+    if (!req.url.startsWith('/api/')) return done(null, { origin: false });
+    done(null, {
+      origin: (origin, cb) => {
+        if (!origin) return cb(null, true);
+        if (
+          origin.startsWith('http://127.0.0.1') ||
+          origin.startsWith('http://localhost') ||
+          config.allowedOrigins.includes(origin)
+        ) {
+          return cb(null, true);
+        }
+        cb(new Error('CORS reddedildi'), false);
+      },
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Panel-Token'],
+    });
   });
 
   app.addHook('onRequest', createAuthGuard(config.panelToken));
