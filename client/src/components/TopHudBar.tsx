@@ -3,6 +3,7 @@ import {
   Activity,
   Cpu,
   HardDrive,
+  LogOut,
   Menu,
   OctagonAlert,
   Play,
@@ -16,6 +17,7 @@ import type { SystemMetrics, ViaProxyStatus } from '@shared/types';
 
 interface TopHudBarProps {
   connected: boolean;
+  authRequired: boolean;
   metrics: SystemMetrics;
   viaProxy: ViaProxyStatus | null;
   onToggleMobileMenu: () => void;
@@ -23,10 +25,12 @@ interface TopHudBarProps {
   onStartAll: () => void;
   onStopAll: () => void;
   onKillSwitch: () => void;
+  onLogout: () => void;
 }
 
 export const TopHudBar: React.FC<TopHudBarProps> = ({
   connected,
+  authRequired,
   metrics,
   viaProxy,
   onToggleMobileMenu,
@@ -34,6 +38,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   onStartAll,
   onStopAll,
   onKillSwitch,
+  onLogout,
 }) => {
   const vpStatus = viaProxy?.overallStatus ?? 'missing';
   const vpLabel =
@@ -165,6 +170,18 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           <OctagonAlert className="w-3.5 h-3.5 text-red-400" />
           <span className="hidden sm:inline">KILL</span>
         </button>
+
+        {authRequired && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-500/30 text-slate-300 hover:text-cyan-200 transition cursor-pointer"
+            title="Panel oturumunu kilitle (Token sıfırla)"
+            aria-label="Oturumu kilitle"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </header>
   );

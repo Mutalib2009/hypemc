@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { ProtocolEntry } from '@shared/types';
-import { api } from './lib/api';
+import { api, setOnUnauthorizedHandler, setStoredPanelToken } from './lib/api';
 import { useHudWebSocket } from './lib/ws';
+import { AuthGateModal } from './components/AuthGateModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer, type ToastItem } from './components/Toast';
 import { TopHudBar } from './components/TopHudBar';
@@ -27,6 +28,12 @@ export function App() {
   const [versions, setVersions] = useState<ProtocolEntry[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [tokenKey, setTokenKey] = useState(0);
+
   const notify = useCallback((level: ToastItem['level'], title: string, message: string) => {
     const id = nextToastId++;
     setToasts((prev) => [...prev.slice(-4), { id, level, title, message }]);
@@ -35,15 +42,70 @@ export function App() {
     }, 5000);
   }, []);
 
-  const ws = useHudWebSocket(notify);
+  const handleUnauthorized = useCallback(() => {
+    setAuthRequired(true);
+    setAuthenticated(false);
+    setAuthError('Yetkisiz erişim: geçerli API token gerekli.');
+  }, []);
 
   useEffect(() => {
+    setOnUnauthorizedHandler(handleUnauthorized);
+    return () => setOnUnauthorizedHandler(null);
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getAuthStatus()
+      .then((status) => {
+        if (cancelled) return;
+        setAuthRequired(status.authRequired);
+        setAuthenticated(!status.authRequired || status.authenticated);
+        setAuthChecked(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Backend unreachable or restarting; keep app unlocked so UI shows WS status
+        setAuthRequired(false);
+        setAuthenticated(true);
+        setAuthChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tokenKey]);
+
+  const canConnect = authChecked && (!authRequired || authenticated);
+
+  const ws = useHudWebSocket(notify, {
+    enabled: canConnect,
+    tokenKey,
+    onUnauthorized: handleUnauthorized,
+  });
+
+  useEffect(() => {
+    if (!canConnect) return;
     api
       .getVersions()
       .then((res) => setVersions(res.entries))
       .catch(() => {
         // handled silently on startup before API ready
       });
+  }, [canConnect, tokenKey]);
+
+  const handleAuthenticated = useCallback(() => {
+    setAuthError(null);
+    setAuthenticated(true);
+    setTokenKey((k) => k + 1);
+    notify('success', 'Giriş Başarılı', 'API token doğrulandı, canlı bağlantı kuruldu.');
+  }, [notify]);
+
+  const handleLogout = useCallback(async () => {
+    await api.logoutToken().catch(() => undefined);
+    setStoredPanelToken('');
+    setAuthenticated(false);
+    setAuthError(null);
+    setTokenKey((k) => k + 1);
   }, []);
 
   const handleStartBot = async (id: string) => {
@@ -125,6 +187,7 @@ export function App() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <TopHudBar
           connected={ws.connected}
+          authRequired={authRequired}
           metrics={ws.metrics}
           viaProxy={ws.viaProxy}
           onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
@@ -132,6 +195,7 @@ export function App() {
           onStartAll={handleStartAll}
           onStopAll={handleStopAll}
           onKillSwitch={handleKillSwitch}
+          onLogout={handleLogout}
         />
 
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
@@ -186,7 +250,9 @@ export function App() {
             {activeTab === 'versions' && (
               <VersionEngineView versions={versions} viaProxy={ws.viaProxy} onNotify={notify} />
             )}
-            {activeTab === 'diagnostics' && <DiagnosticsView onNotify={notify} />}
+            {activeTab === 'diagnostics' && (
+              <DiagnosticsView onNotify={notify} onTokenChanged={() => setTokenKey((k) => k + 1)} />
+            )}
           </ErrorBoundary>
         </main>
       </div>
@@ -197,6 +263,12 @@ export function App() {
         onClose={() => setAddModalOpen(false)}
         onCreated={() => undefined}
         onNotify={notify}
+      />
+
+      <AuthGateModal
+        open={authChecked && authRequired && !authenticated}
+        initialError={authError}
+        onAuthenticated={handleAuthenticated}
       />
 
       <ToastContainer items={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />

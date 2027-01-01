@@ -12,6 +12,20 @@ import type {
 
 const TOKEN_STORAGE_KEY = 'hypemc_panel_token';
 
+export class ApiError extends Error {
+  public readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+let unauthorizedHandler: (() => void) | null = null;
+export function setOnUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export function getStoredPanelToken(): string {
   try {
     return localStorage.getItem(TOKEN_STORAGE_KEY) ?? '';
@@ -29,7 +43,11 @@ export function setStoredPanelToken(token: string): void {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  opts: { skipUnauthorizedHook?: boolean } = {}
+): Promise<T> {
   const token = getStoredPanelToken();
   const headers: Record<string, string> = {
     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -39,7 +57,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, {
+    ...options,
+    headers,
+    credentials: 'same-origin',
+  });
   const text = await res.text();
   let json: unknown = {};
   if (text) {
@@ -50,14 +72,32 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
   }
   if (!res.ok) {
+    if (res.status === 401 && !opts.skipUnauthorizedHook) {
+      unauthorizedHandler?.();
+    }
     const errMsg = (json as { error?: string })?.error ?? `HTTP ${res.status} ${res.statusText}`;
-    throw new Error(errMsg);
+    throw new ApiError(errMsg, res.status);
   }
   return json as T;
 }
 
 export const api = {
-  health: () => request<{ ok: boolean; authRequired: boolean; version: string }>('/api/health'),
+  health: () =>
+    request<{ ok: boolean; authRequired: boolean; authenticated: boolean; version: string }>('/api/health', {}, { skipUnauthorizedHook: true }),
+  getAuthStatus: () =>
+    request<{ authRequired: boolean; authenticated: boolean }>('/api/auth/status', {}, { skipUnauthorizedHook: true }),
+  verifyToken: (token: string) =>
+    request<{ ok: boolean; authRequired: boolean; authenticated: boolean }>(
+      '/api/auth/verify',
+      { method: 'POST', body: JSON.stringify({ token }) },
+      { skipUnauthorizedHook: true }
+    ),
+  logoutToken: () =>
+    request<{ ok: boolean; authRequired: boolean; authenticated: boolean }>(
+      '/api/auth/logout',
+      { method: 'POST' },
+      { skipUnauthorizedHook: true }
+    ),
   getState: () => request<StateSnapshot>('/api/state'),
   getVersions: () =>
     request<{

@@ -22,7 +22,13 @@ import { getProtocolRegistry, pingAndInspectServer } from '../core/version-engin
 import { downloadLatestViaProxy } from '../core/viaproxy/downloader.js';
 import type { ViaProxyManager } from '../core/viaproxy/manager.js';
 import type { ServerConfig } from './config.js';
-import { sanitizeIdentifier } from './security.js';
+import {
+  clearAuthCookie,
+  constantTimeEqual,
+  isRequestAuthorized,
+  sanitizeIdentifier,
+  setAuthCookie,
+} from './security.js';
 import type { WsHub } from './ws-hub.js';
 
 export interface RoutesDeps {
@@ -38,13 +44,43 @@ export interface RoutesDeps {
 export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps): Promise<void> {
   const { config, db, botManager, viaProxy, rulesEngine, notifier, wsHub } = deps;
 
-  app.get('/api/health', async () => ({
+  app.get('/api/health', async (req) => ({
     ok: true,
     name: 'HypeMC Ultimate',
     version: '2.0.0',
     uptimeSec: Math.floor(process.uptime()),
     authRequired: Boolean(config.panelToken),
+    authenticated: isRequestAuthorized(req, config.panelToken),
   }));
+
+  app.get('/api/auth/status', async (req) => ({
+    authRequired: Boolean(config.panelToken),
+    authenticated: isRequestAuthorized(req, config.panelToken),
+  }));
+
+  app.post('/api/auth/verify', async (req, reply) => {
+    if (!config.panelToken) {
+      return { ok: true, authRequired: false, authenticated: true };
+    }
+    const body = req.body as { token?: unknown } | undefined;
+    const token = typeof body?.token === 'string' ? body.token.trim() : '';
+    if (!token || !constantTimeEqual(token, config.panelToken)) {
+      clearAuthCookie(reply);
+      return reply.code(401).send({
+        ok: false,
+        authRequired: true,
+        authenticated: false,
+        error: 'Geçersiz API token. .env dosyasındaki PANEL_TOKEN değerini kontrol edin.',
+      });
+    }
+    setAuthCookie(reply, token);
+    return { ok: true, authRequired: true, authenticated: true };
+  });
+
+  app.post('/api/auth/logout', async (_req, reply) => {
+    clearAuthCookie(reply);
+    return { ok: true, authRequired: Boolean(config.panelToken), authenticated: !config.panelToken };
+  });
 
   app.get('/api/state', async () => {
     const vp = await viaProxy.getStatus();

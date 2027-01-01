@@ -1,6 +1,19 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { isLoopbackHost } from '../core/doctor.js';
+
+function loadDotEnvIfPresent(): void {
+  const envPath = path.resolve(process.cwd(), '.env');
+  if (!fs.existsSync(envPath)) return;
+  try {
+    if (typeof process.loadEnvFile === 'function') {
+      process.loadEnvFile(envPath);
+    }
+  } catch {
+    // ignore malformed .env and let Zod report any invalid values
+  }
+}
 
 const envSchema = z.object({
   HOST: z.string().trim().min(1).default('127.0.0.1'),
@@ -47,8 +60,11 @@ export interface ServerConfig {
   telegramChatId: string;
 }
 
-export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const parsed = envSchema.parse(env);
+export function loadServerConfig(env?: NodeJS.ProcessEnv): ServerConfig {
+  if (!env) {
+    loadDotEnvIfPresent();
+  }
+  const parsed = envSchema.parse(env ?? process.env);
 
   if (!isLoopbackHost(parsed.HOST) && parsed.PANEL_TOKEN.trim().length < 8) {
     throw new Error(

@@ -5,9 +5,10 @@ import { api, getStoredPanelToken, setStoredPanelToken } from '../lib/api';
 
 interface DiagnosticsViewProps {
   onNotify: (level: 'info' | 'warn' | 'error' | 'success', title: string, message: string) => void;
+  onTokenChanged?: () => void;
 }
 
-export const DiagnosticsView: React.FC<DiagnosticsViewProps> = ({ onNotify }) => {
+export const DiagnosticsView: React.FC<DiagnosticsViewProps> = ({ onNotify, onTokenChanged }) => {
   const [report, setReport] = useState<DoctorReport | null>(null);
   const [events, setEvents] = useState<LogEntry[]>([]);
   const [token, setToken] = useState(getStoredPanelToken());
@@ -95,13 +96,28 @@ export const DiagnosticsView: React.FC<DiagnosticsViewProps> = ({ onNotify }) =>
           />
           <button
             type="button"
-            onClick={() => {
-              setStoredPanelToken(token);
-              onNotify('success', 'Token Güncellendi', 'Yeni istekler bu token ile imzalanacak.');
+            onClick={async () => {
+              const trimmed = token.trim();
+              if (!trimmed) {
+                await api.logoutToken().catch(() => undefined);
+                setStoredPanelToken('');
+                onNotify('info', 'Token Temizlendi', 'Kaydedilen API token kaldırıldı.');
+                onTokenChanged?.();
+                return;
+              }
+              try {
+                await api.verifyToken(trimmed);
+                setStoredPanelToken(trimmed);
+                onNotify('success', 'Token Doğrulandı', 'Yeni istekler ve WebSocket bu token ile bağlanacak.');
+                onTokenChanged?.();
+                void load();
+              } catch (err) {
+                onNotify('error', 'Geçersiz Token', err instanceof Error ? err.message : String(err));
+              }
             }}
             className="px-4 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-medium cursor-pointer"
           >
-            Kaydet
+            Doğrula & Kaydet
           </button>
         </div>
       </div>

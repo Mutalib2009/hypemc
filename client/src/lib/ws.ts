@@ -31,8 +31,15 @@ const EMPTY_METRICS: SystemMetrics = {
   queuedStarts: 0,
 };
 
+export interface UseHudWebSocketOptions {
+  enabled: boolean;
+  tokenKey: number;
+  onUnauthorized?: () => void;
+}
+
 export function useHudWebSocket(
-  onNotify: (level: 'info' | 'warn' | 'error' | 'success', title: string, message: string) => void
+  onNotify: (level: 'info' | 'warn' | 'error' | 'success', title: string, message: string) => void,
+  options: UseHudWebSocketOptions
 ) {
   const [state, setState] = useState<HudRealtimeState>({
     connected: false,
@@ -47,8 +54,15 @@ export function useHudWebSocket(
   const reconnectTimer = useRef<number | null>(null);
   const notifyRef = useRef(onNotify);
   notifyRef.current = onNotify;
+  const unauthRef = useRef(options.onUnauthorized);
+  unauthRef.current = options.onUnauthorized;
 
   useEffect(() => {
+    if (!options.enabled) {
+      setState((prev) => ({ ...prev, connected: false }));
+      return;
+    }
+
     let unmounted = false;
 
     const connect = () => {
@@ -118,9 +132,13 @@ export function useHudWebSocket(
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (unmounted) return;
         setState((prev) => ({ ...prev, connected: false }));
+        if (ev.code === 4401) {
+          unauthRef.current?.();
+          return;
+        }
         reconnectTimer.current = window.setTimeout(connect, 2500);
       };
 
@@ -136,7 +154,7 @@ export function useHudWebSocket(
       if (reconnectTimer.current) window.clearTimeout(reconnectTimer.current);
       wsRef.current?.close();
     };
-  }, []);
+  }, [options.enabled, options.tokenKey]);
 
   const clearLogs = () => setState((prev) => ({ ...prev, logs: [] }));
 

@@ -124,6 +124,7 @@ async function bootstrap() {
       cb(new Error('CORS reddedildi'), false);
     },
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Panel-Token'],
   });
 
   app.addHook('onRequest', createAuthGuard(config.panelToken));
