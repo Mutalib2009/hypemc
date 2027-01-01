@@ -1,21 +1,58 @@
 {
-  "name": "hypemc-panel",
-  "version": "1.0.0",
-  "description": "Cok kullanicili profesyonel Minecraft bot kontrol paneli",
-  "main": "src/server.js",
-  "type": "commonjs",
+  "name": "hypemc-ultimate",
+  "version": "2.0.0",
+  "description": "Üretim kalitesinde Çoklu Minecraft Bot Yönetim Sistemi ve Modern Tactical HUD Paneli",
+  "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "start": "node src/server.js"
+    "dev": "concurrently -n API,HUD -c cyan,emerald \"tsx watch src/server/index.ts\" \"vite\"",
+    "dev:server": "tsx watch src/server/index.ts",
+    "dev:client": "vite",
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "tsc -p tsconfig.json",
+    "build:client": "vite build",
+    "start": "node dist/server/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "doctor": "tsx scripts/doctor.ts",
+    "viaproxy:download": "tsx scripts/download-viaproxy.ts"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "express": "^5.3.0",
-    "jsonwebtoken": "^9.0.3",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/static": "^11.0.0",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.10",
     "mineflayer": "^4.39.1",
-    "socket.io": "^4.8.4",
-    "sql.js": "^1.17.0"
+    "mineflayer-armor-manager": "^2.0.1",
+    "mineflayer-auto-eat": "^5.1.0",
+    "mineflayer-collectblock": "^1.6.0",
+    "mineflayer-pathfinder": "^2.4.5",
+    "mineflayer-pvp": "^1.3.2",
+    "prismarine-auth": "^3.1.1",
+    "socks": "^2.8.11",
+    "vec3": "^0.1.10",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^9.1.2",
+    "lucide-react": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }
