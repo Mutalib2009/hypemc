@@ -194,6 +194,8 @@ export class BotInstance extends EventEmitter {
     if (currentBot) {
       try {
         currentBot.removeAllListeners();
+        // A socket error arriving after cleanup must not become an unhandled 'error' that kills the process.
+        currentBot.on('error', () => {});
         currentBot.quit(reason);
       } catch {
         try {
@@ -689,7 +691,8 @@ export class BotInstance extends EventEmitter {
   }
 
   private buildInventorySnapshot(): InventoryItemSnapshot[] {
-    if (!this.bot) return [];
+    // mineflayer only creates bot.inventory once its plugins are injected, after createBot() returns.
+    if (!this.bot?.inventory) return [];
     const out: InventoryItemSnapshot[] = [];
     for (let slot = 0; slot < this.bot.inventory.slots.length; slot++) {
       const item = this.bot.inventory.slots[slot];

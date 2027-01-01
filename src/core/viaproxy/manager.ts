@@ -131,9 +131,26 @@ function sanitizeKeySegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
-function mapTargetVersionForViaProxy(version: string): string {
-  // ViaProxy uses standard release identifiers such as "26.4.1", "26.4", "1.7.10"
-  return version.trim();
+/** ViaProxy config (version 2). Strings are JSON-quoted so versions such as "26.4" stay strings in YAML. */
+export function buildViaProxyConfig(localPort: number, host: string, port: number, version: string): string {
+  return [
+    'frontend:',
+    `  bind-address: ${JSON.stringify(`127.0.0.1:${localPort}`)}`,
+    '  online-mode: false',
+    '  wildcard-domain-handling: NONE',
+    'proxy:',
+    '  allow-legacy-client-passthrough: true',
+    '  chat-signing: false',
+    '  simple-voice-chat-support: false',
+    'backend:',
+    `  address: ${JSON.stringify(`${host}:${port}`)}`,
+    `  version: ${JSON.stringify(version.trim())}`,
+    '  auth-method: NONE',
+    'advanced:',
+    '  ignore-protocol-translation-errors: false',
+    'config-version: 2',
+    '',
+  ].join('\n');
 }
 
 export class ViaProxyManager extends EventEmitter {
@@ -257,21 +274,12 @@ export class ViaProxyManager extends EventEmitter {
     const instDir = path.resolve(this.options.workDir, 'instances', sanitizeKeySegment(key));
     fs.mkdirSync(instDir, { recursive: true });
 
-    const targetVersion = mapTargetVersionForViaProxy(params.targetVersion);
-    const yamlConfig = [
-      `bind-address: 127.0.0.1:${localPort}`,
-      `target-address: ${params.targetHost}:${params.targetPort}`,
-      `target-version: ${targetVersion}`,
-      `auth-method: NONE`,
-      `proxy-online-mode: false`,
-      `wildcard-domain-handling: NONE`,
-      `allow-legacy-client-passthrough: true`,
-      `ignore-protocol-translation-errors: false`,
-      `chat-signing: false`,
-      `simple-voice-chat-support: false`,
-      '',
-    ].join('\n');
-    fs.writeFileSync(path.join(instDir, 'viaproxy.yml'), yamlConfig, 'utf8');
+    const configPath = path.join(instDir, 'viaproxy.yml');
+    fs.writeFileSync(
+      configPath,
+      buildViaProxyConfig(localPort, params.targetHost, params.targetPort, params.targetVersion),
+      'utf8'
+    );
 
     const instance: ManagedInstance = {
       key,
@@ -297,23 +305,8 @@ export class ViaProxyManager extends EventEmitter {
     );
     this.emitStatus();
 
-    const args = [
-      '-Xms128m',
-      '-Xmx512m',
-      '-jar',
-      jarPath,
-      'cli',
-      '--bind-address',
-      `127.0.0.1:${localPort}`,
-      '--target-address',
-      `${params.targetHost}:${params.targetPort}`,
-      '--target-version',
-      targetVersion,
-      '--auth-method',
-      'NONE',
-      '--proxy-online-mode',
-      'false',
-    ];
+    // Config mode, not CLI mode: ViaProxy's CLI parser reads names like "26.4" or "1.5" as numbers and crashes.
+    const args = ['-Xms128m', '-Xmx512m', '-jar', jarPath, 'config', configPath];
 
     const child = spawn(this.options.javaPath, args, {
       cwd: instDir,
