@@ -83,6 +83,7 @@ export class BotInstance extends EventEmitter {
   private connectedAt: number | null = null;
   private deviceCode: MicrosoftDeviceCode | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private respawnTimer: NodeJS.Timeout | null = null;
   private manualStop = false;
   private lowHealthAlerted = false;
   private attemptCounter = 0;
@@ -177,6 +178,10 @@ export class BotInstance extends EventEmitter {
   }
 
   private cleanupActiveClient(reason: string): void {
+    if (this.respawnTimer) {
+      clearTimeout(this.respawnTimer);
+      this.respawnTimer = null;
+    }
     this.macros.dispose();
     this.antiAfk?.dispose();
     this.antiAfk = null;
@@ -468,12 +473,28 @@ export class BotInstance extends EventEmitter {
 
     bot.on('death', () => {
       if (isStale()) return;
-      logger.warn('system', 'Bot öldü! Otomatik yeniden doğma bekleniyor.', this.logRef());
+      const respawnCfg = this.profile.modules.survival;
+      const autoRespawn = respawnCfg.autoRespawnEnabled !== false;
+      const delayMs = Math.max(0, Math.min(15000, respawnCfg.autoRespawnDelayMs ?? 1500));
+      logger.warn(
+        'system',
+        autoRespawn
+          ? `Bot öldü! ${(delayMs / 1000).toFixed(1)}s sonra yeniden doğacak.`
+          : 'Bot öldü! Otomatik yeniden doğma kapalı.',
+        this.logRef()
+      );
       this.emit('event', 'death', { botId: this.profile.id, botName: this.profile.name });
-      try {
-        bot.respawn();
-      } catch {
-        // ignore if server handles auto-respawn
+      if (autoRespawn) {
+        if (this.respawnTimer) clearTimeout(this.respawnTimer);
+        this.respawnTimer = setTimeout(() => {
+          this.respawnTimer = null;
+          if (isStale()) return;
+          try {
+            bot.respawn();
+          } catch {
+            // ignore if server handles auto-respawn
+          }
+        }, delayMs);
       }
       this.scheduleUpdateEmit();
     });

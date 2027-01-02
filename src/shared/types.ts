@@ -81,6 +81,8 @@ export interface AntiAfkConfig {
   sneak: boolean;
   swingArm: boolean;
   smallStep: boolean;
+  walk: boolean;
+  sprint: boolean;
 }
 
 export interface AutoResponderRule {
@@ -122,6 +124,8 @@ export interface SurvivalConfig {
   threatPlayerWhitelist: string[];
   autoFishEnabled: boolean;
   autoFleeEnabled: boolean;
+  autoRespawnEnabled: boolean;
+  autoRespawnDelayMs: number;
 }
 
 export interface DefenseConfig {

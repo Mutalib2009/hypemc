@@ -4,6 +4,18 @@ import Database from 'better-sqlite3';
 import type { AutomationRule, BotProfile, LogEntry, PingResult } from '../../shared/types.js';
 import type { StoredNotificationConfig } from '../automation/notifier.js';
 import { redactSensitiveText } from '../../shared/redact.js';
+import { botModulesConfigSchema, defaultBotModules, proxyConfigSchema } from '../../shared/schemas.js';
+
+/** Fills in new module fields with defaults for profiles saved by older versions. */
+function normalizeStoredProfile(raw: BotProfile): BotProfile {
+  const modulesParsed = botModulesConfigSchema.safeParse(raw.modules ?? {});
+  const proxyParsed = proxyConfigSchema.safeParse(raw.proxy ?? {});
+  return {
+    ...raw,
+    proxy: proxyParsed.success ? proxyParsed.data : { type: 'none', host: '', port: 1080 },
+    modules: modulesParsed.success ? modulesParsed.data : defaultBotModules(),
+  };
+}
 
 export class AppDatabase {
   private readonly db: Database.Database;
@@ -68,14 +80,14 @@ export class AppDatabase {
     const rows = this.db.prepare('SELECT data_json FROM bot_profiles ORDER BY created_at ASC').all() as Array<{
       data_json: string;
     }>;
-    return rows.map((r) => JSON.parse(r.data_json) as BotProfile);
+    return rows.map((r) => normalizeStoredProfile(JSON.parse(r.data_json) as BotProfile));
   }
 
   public getBotProfile(id: string): BotProfile | null {
     const row = this.db.prepare('SELECT data_json FROM bot_profiles WHERE id = ?').get(id) as
       | { data_json: string }
       | undefined;
-    return row ? (JSON.parse(row.data_json) as BotProfile) : null;
+    return row ? normalizeStoredProfile(JSON.parse(row.data_json) as BotProfile) : null;
   }
 
   public upsertBotProfile(profile: BotProfile): void {

@@ -25,10 +25,10 @@ Sıfırdan, **TypeScript (`strict: true`)**, **Node.js 22+**, **Fastify + WebSoc
 - **Otomatik Sansürleme:** `/login`, `/register`, şifreler, OAuth token'ları, Discord webhook URL'leri ve Telegram token'ları log/API yanıtlarında otomatik maskelenir.
 
 ### 3. Modüler Ultimate Özellikler
-- **Anti-AFK Motoru:** Güvenli blok/boşluk kontrolüyle bakış, küçük adım, zıplama, sneak ve kol sallama.
+- **Anti-AFK Motoru:** Sunucunun hareket etmediği için atmasını önler. Güvenli blok/boşluk kontrolüyle yürüme (koşma dahil), zıplama, sneak, bakış, kol sallama ve küçük adım yapar; bot hareketsiz kalırsa önce hareket hamlesi seçer. Yeni doğan bot ilk hareketini birkaç saniye içinde yapar.
 - **Sohbet & Komut Merkezi:** Renkli Minecraft (`§` ve JSON chat component) ayrıştırma, spam korumalı kuyruk, otomatik tekrar ve auto-responder kuralları.
 - **Navigasyon:** Hedef `(X, Y, Z)`, oyuncu takip, orbit, home, lav/düşme koruması, sıkışma kurtarma (unstuck), blok toplama ve sandığa aktarım.
-- **Hayatta Kalma & Savunma:** Auto-eat, auto-armor, düşük can güvenli çıkış/kaçış, auto-fish ve opsiyonel cooldown uyumlu mob savunması.
+- **Hayatta Kalma & Savunma:** Auto-eat, auto-armor, gecikmeli otomatik yeniden doğma, düşük can güvenli çıkış/kaçış, auto-fish ve opsiyonel cooldown uyumlu mob savunması.
 - **Kural & Zamanlayıcı Motoru:** Aralık veya olay bazlı (`join`, `death`, `low_health`, `private_message`, `kick`, `error`) JSON otomasyon kuralları.
 - **Bildirimler:** Rate-limit korumalı Discord Webhook & Telegram entegrasyonu.
 

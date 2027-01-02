@@ -26,6 +26,8 @@ export const antiAfkConfigSchema = z.object({
   sneak: z.boolean().default(false),
   swingArm: z.boolean().default(true),
   smallStep: z.boolean().default(false),
+  walk: z.boolean().default(true),
+  sprint: z.boolean().default(false),
 });
 
 export const autoResponderRuleSchema = z.object({
@@ -74,6 +76,8 @@ export const survivalConfigSchema = z.object({
   threatPlayerWhitelist: z.array(z.string().min(1).max(32)).max(100).default([]),
   autoFishEnabled: z.boolean().default(false),
   autoFleeEnabled: z.boolean().default(false),
+  autoRespawnEnabled: z.boolean().default(true),
+  autoRespawnDelayMs: z.number().int().min(0).max(15000).default(1500),
 });
 
 export const defenseConfigSchema = z.object({
@@ -141,6 +145,8 @@ const antiAfkUpdateSchema = z.object({
   sneak: z.boolean().optional(),
   swingArm: z.boolean().optional(),
   smallStep: z.boolean().optional(),
+  walk: z.boolean().optional(),
+  sprint: z.boolean().optional(),
 });
 
 const chatUpdateSchema = z.object({
@@ -179,6 +185,8 @@ const survivalUpdateSchema = z.object({
   threatPlayerWhitelist: z.array(z.string().min(1).max(32)).max(100).optional(),
   autoFishEnabled: z.boolean().optional(),
   autoFleeEnabled: z.boolean().optional(),
+  autoRespawnEnabled: z.boolean().optional(),
+  autoRespawnDelayMs: z.number().int().min(0).max(15000).optional(),
 });
 
 const defenseUpdateSchema = z.object({

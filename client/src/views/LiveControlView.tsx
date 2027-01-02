@@ -248,6 +248,12 @@ export const LiveControlView: React.FC<LiveControlViewProps> = ({
                     toggleModule({ antiAfk: { ...bot.profile.modules.antiAfk, enabled: v } }, 'Anti-AFK'),
                 },
                 {
+                  label: 'Anti-AFK Hareket (Yürü / Zıpla / Koş)',
+                  checked: bot.profile.modules.antiAfk.walk ?? true,
+                  onChange: (v: boolean) =>
+                    toggleModule({ antiAfk: { ...bot.profile.modules.antiAfk, walk: v } }, 'Anti-AFK Hareket'),
+                },
+                {
                   label: 'Otomatik Yemek (Auto-Eat)',
                   checked: bot.profile.modules.survival.autoEatEnabled,
                   onChange: (v: boolean) =>
@@ -264,6 +270,15 @@ export const LiveControlView: React.FC<LiveControlViewProps> = ({
                   checked: bot.profile.modules.survival.autoFishEnabled,
                   onChange: (v: boolean) =>
                     toggleModule({ survival: { ...bot.profile.modules.survival, autoFishEnabled: v } }, 'Auto-Fish'),
+                },
+                {
+                  label: 'Otomatik Yeniden Doğma',
+                  checked: bot.profile.modules.survival.autoRespawnEnabled ?? true,
+                  onChange: (v: boolean) =>
+                    toggleModule(
+                      { survival: { ...bot.profile.modules.survival, autoRespawnEnabled: v } },
+                      'Otomatik Yeniden Doğma'
+                    ),
                 },
                 {
                   label: 'Düşük Can Güvenli Çıkış',
