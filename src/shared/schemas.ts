@@ -123,7 +123,104 @@ export const createBotSchema = z.object({
   modules: botModulesConfigSchema.default(defaultBotModules),
 });
 
-export const updateBotSchema = createBotSchema.partial();
+// Partial update schemas use no defaults, so a PATCH never fills missing fields with defaults.
+const proxyUpdateSchema = z.object({
+  type: z.enum(['none', 'socks4', 'socks5', 'http']).optional(),
+  host: z.string().trim().max(255).optional(),
+  port: z.number().int().min(1).max(65535).optional(),
+  username: z.string().max(128).optional(),
+  password: z.string().max(128).optional(),
+});
+
+const antiAfkUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  intervalMinMs: z.number().int().min(2000).max(300000).optional(),
+  intervalMaxMs: z.number().int().min(2000).max(600000).optional(),
+  lookAround: z.boolean().optional(),
+  jump: z.boolean().optional(),
+  sneak: z.boolean().optional(),
+  swingArm: z.boolean().optional(),
+  smallStep: z.boolean().optional(),
+});
+
+const chatUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  minIntervalMs: z.number().int().min(300).max(30000).optional(),
+  autoRepeatEnabled: z.boolean().optional(),
+  autoRepeatIntervalMs: z.number().int().min(5000).max(3600000).optional(),
+  autoRepeatMessages: z.array(safeCommandOrChatSchema).max(25).optional(),
+  capturePrivateMessages: z.boolean().optional(),
+  autoResponders: z.array(autoResponderRuleSchema).max(50).optional(),
+});
+
+const navigationUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  avoidLava: z.boolean().optional(),
+  avoidFall: z.boolean().optional(),
+  unstuckEnabled: z.boolean().optional(),
+  home: z
+    .object({
+      x: z.number().finite(),
+      y: z.number().finite(),
+      z: z.number().finite(),
+      dimension: z.string().max(64).optional(),
+    })
+    .optional(),
+});
+
+const survivalUpdateSchema = z.object({
+  autoEatEnabled: z.boolean().optional(),
+  autoEatFoodThreshold: z.number().int().min(1).max(20).optional(),
+  autoEatHealthThreshold: z.number().int().min(1).max(20).optional(),
+  autoArmorEnabled: z.boolean().optional(),
+  autoDisconnectEnabled: z.boolean().optional(),
+  autoDisconnectHealthThreshold: z.number().int().min(1).max(19).optional(),
+  autoDisconnectOnThreatPlayer: z.boolean().optional(),
+  threatPlayerWhitelist: z.array(z.string().min(1).max(32)).max(100).optional(),
+  autoFishEnabled: z.boolean().optional(),
+  autoFleeEnabled: z.boolean().optional(),
+});
+
+const defenseUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  maxDistance: z.number().min(1).max(16).optional(),
+  attackCooldownMs: z.number().int().min(200).max(5000).optional(),
+  whitelistPlayers: z.array(z.string().min(1).max(32)).max(100).optional(),
+  targetHostileMobs: z.boolean().optional(),
+});
+
+const botModulesUpdateSchema = z.object({
+  antiAfk: antiAfkUpdateSchema.optional(),
+  chat: chatUpdateSchema.optional(),
+  navigation: navigationUpdateSchema.optional(),
+  survival: survivalUpdateSchema.optional(),
+  defense: defenseUpdateSchema.optional(),
+  startupMacros: z.array(startupMacroStepSchema).max(20).optional(),
+});
+
+export const updateBotSchema = z.object({
+  name: z.string().trim().min(1).max(48).optional(),
+  username: z
+    .string()
+    .trim()
+    .min(1, 'Kullanıcı adı zorunlu')
+    .max(32, 'Kullanıcı adı en fazla 32 karakter')
+    .regex(/^[a-zA-Z0-9_.\-@+]+$/, 'Geçersiz kullanıcı adı karakterleri')
+    .optional(),
+  host: safeHostSchema.optional(),
+  port: z.number().int().min(1).max(65535).optional(),
+  versionPreference: z.string().trim().min(1).max(32).optional(),
+  authMode: z.enum(['offline', 'microsoft']).optional(),
+  group: z.string().trim().min(1).max(32).optional(),
+  autoReconnect: z.boolean().optional(),
+  reconnectBaseMs: z.number().int().min(1000).max(120000).optional(),
+  reconnectMaxMs: z.number().int().min(5000).max(600000).optional(),
+  maxReconnectAttempts: z.number().int().min(0).max(100).optional(),
+  resourcePackPolicy: z.enum(['accept', 'reject', 'ignore']).optional(),
+  chatSigning: z.boolean().optional(),
+  proxy: proxyUpdateSchema.optional(),
+  modules: botModulesUpdateSchema.optional(),
+});
 
 export const pingRequestSchema = z.object({
   host: safeHostSchema,

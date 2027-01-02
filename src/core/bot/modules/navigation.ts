@@ -111,6 +111,10 @@ export class NavigationModule {
   }
 
   public goTo(x: number, y: number, z: number, range = 1): void {
+    if (!this.config.enabled) {
+      this.onError('Navigasyon modülü devre dışı.');
+      return;
+    }
     this.clearOrbit();
     const pfApi = this.getPathfinderApi();
     if (!pfApi || !this.plugins.pathfinder) {
@@ -124,6 +128,10 @@ export class NavigationModule {
   }
 
   public followPlayer(playerName: string, range = 2.5): void {
+    if (!this.config.enabled) {
+      this.onError('Navigasyon modülü devre dışı.');
+      return;
+    }
     this.clearOrbit();
     const pfApi = this.getPathfinderApi();
     if (!pfApi || !this.plugins.pathfinder) {
@@ -142,6 +150,10 @@ export class NavigationModule {
   }
 
   public orbitPlayer(playerName: string, radius = 4): void {
+    if (!this.config.enabled) {
+      this.onError('Navigasyon modülü devre dışı.');
+      return;
+    }
     this.stop();
     const pfApi = this.getPathfinderApi();
     if (!pfApi || !this.plugins.pathfinder) {
@@ -172,6 +184,10 @@ export class NavigationModule {
   }
 
   public async collectBlock(blockName: string, count = 16): Promise<void> {
+    if (!this.config.enabled) {
+      this.onError('Navigasyon modülü devre dışı.');
+      return;
+    }
     if (!this.plugins.collectBlockAvailable) {
       this.onError('Blok toplama kullanılamıyor: collectblock eklentisi devre dışı.');
       return;
@@ -202,6 +218,10 @@ export class NavigationModule {
   }
 
   public async depositToNearestChest(radius = 8): Promise<void> {
+    if (!this.config.enabled) {
+      this.onError('Navigasyon modülü devre dışı.');
+      return;
+    }
     try {
       const registry = (this.bot as unknown as { registry?: { blocksByName?: Record<string, { id: number }> } }).registry;
       const chestId = registry?.blocksByName?.chest?.id;
@@ -221,7 +241,7 @@ export class NavigationModule {
       this.activeTask = 'Sandığa aktarıyor';
       const chest = await this.bot.openContainer(chestBlock);
       let moved = 0;
-      for (const item of this.bot.inventory.items()) {
+      for (const item of [...this.bot.inventory.items()]) {
         try {
           await chest.deposit(item.type, item.metadata, item.count);
           moved += item.count;

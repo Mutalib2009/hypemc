@@ -18,6 +18,23 @@ const ARMOR_SLOTS = [
   { slot: 45, label: 'Off-Hand' },
 ];
 
+function equipDestinationForSlot(slot: number): 'hand' | 'off-hand' | 'head' | 'torso' | 'legs' | 'feet' {
+  switch (slot) {
+    case 5:
+      return 'head';
+    case 6:
+      return 'torso';
+    case 7:
+      return 'legs';
+    case 8:
+      return 'feet';
+    case 45:
+      return 'off-hand';
+    default:
+      return 'hand';
+  }
+}
+
 export const InventoryView: React.FC<InventoryViewProps> = ({
   bots,
   selectedBotId,
@@ -64,7 +81,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         key={slot}
         onMouseEnter={() => item && setHovered(item)}
         onMouseLeave={() => setHovered(null)}
-        onClick={() => item && doAction({ action: 'equip', slot, destination: 'hand' }, 'Eşya Kuşan')}
+        onClick={() => item && doAction({ action: 'equip', slot, destination: equipDestinationForSlot(slot) }, 'Eşya Kuşan')}
         className={`relative h-16 rounded-lg border flex flex-col items-center justify-center p-1 text-center transition cursor-pointer ${
           item
             ? 'bg-slate-800/75 border-slate-500/35 hover:border-cyan-400/55'
@@ -179,7 +196,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="pt-3 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => doAction({ action: 'equip', slot: hovered.slot, destination: 'hand' }, 'Ele Al')}
+                  onClick={() => doAction({ action: 'equip', slot: hovered.slot, destination: equipDestinationForSlot(hovered.slot) }, 'Ele Al')}
                   className="flex-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs cursor-pointer"
                 >
                   Ele Al

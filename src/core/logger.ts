@@ -13,12 +13,19 @@ export interface LogEmitOptions {
 
 export class AppLogger extends EventEmitter {
   private readonly buffer: LogEntry[] = [];
-  private readonly maxBufferSize: number;
+  private maxBufferSize: number;
   private nextId = 1;
 
   constructor(maxBufferSize = 1000) {
     super();
     this.maxBufferSize = Math.max(100, Math.min(10000, maxBufferSize));
+  }
+
+  public setMaxBufferSize(size: number): void {
+    this.maxBufferSize = Math.max(100, Math.min(10000, Math.trunc(size) || 1000));
+    if (this.buffer.length > this.maxBufferSize) {
+      this.buffer.splice(0, this.buffer.length - this.maxBufferSize);
+    }
   }
 
   public log(opts: LogEmitOptions): LogEntry {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, KeyRound, Loader2, ShieldAlert } from 'lucide-react';
 import { api, setStoredPanelToken } from '../lib/api';
 
@@ -13,6 +13,10 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
   const [showToken, setShowToken] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
+
+  useEffect(() => {
+    if (initialError) setError(initialError);
+  }, [initialError]);
 
   if (!open) return null;
 

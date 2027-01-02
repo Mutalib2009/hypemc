@@ -58,13 +58,38 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
     authenticated: isRequestAuthorized(req, config.panelToken),
   }));
 
+  // Simple brute-force guard for token login attempts (per client IP).
+  const authFailures = new Map<string, { count: number; lockedUntil: number }>();
+  const MAX_AUTH_FAILURES = 10;
+  const AUTH_LOCK_MS = 60_000;
+
   app.post('/api/auth/verify', async (req, reply) => {
     if (!config.panelToken) {
       return { ok: true, authRequired: false, authenticated: true };
     }
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const failState = authFailures.get(ip);
+    if (failState && failState.lockedUntil > now) {
+      const waitSec = Math.ceil((failState.lockedUntil - now) / 1000);
+      return reply.code(429).send({
+        ok: false,
+        authRequired: true,
+        authenticated: false,
+        error: `Çok fazla hatalı token denemesi. ${waitSec} saniye sonra tekrar deneyin.`,
+      });
+    }
+
     const body = req.body as { token?: unknown } | undefined;
     const token = typeof body?.token === 'string' ? body.token.trim() : '';
     if (!token || !constantTimeEqual(token, config.panelToken)) {
+      const nextCount = (failState && failState.lockedUntil <= now ? failState.count : 0) + 1;
+      const locked = nextCount >= MAX_AUTH_FAILURES;
+      if (authFailures.size > 1000) authFailures.clear();
+      authFailures.set(ip, {
+        count: locked ? 0 : nextCount,
+        lockedUntil: locked ? now + AUTH_LOCK_MS : 0,
+      });
       clearAuthCookie(reply);
       return reply.code(401).send({
         ok: false,
@@ -73,6 +98,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
         error: 'Geçersiz API token. .env dosyasındaki PANEL_TOKEN değerini kontrol edin.',
       });
     }
+    authFailures.delete(ip);
     setAuthCookie(reply, token);
     return { ok: true, authRequired: true, authenticated: true };
   });
@@ -232,11 +258,11 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
       proxy: patch.proxy ? { ...existing.proxy, ...patch.proxy } : existing.proxy,
       modules: patch.modules
         ? {
-            antiAfk: { ...existing.modules.antiAfk, ...patch.modules.antiAfk },
-            chat: { ...existing.modules.chat, ...patch.modules.chat },
-            navigation: { ...existing.modules.navigation, ...patch.modules.navigation },
-            survival: { ...existing.modules.survival, ...patch.modules.survival },
-            defense: { ...existing.modules.defense, ...patch.modules.defense },
+            antiAfk: { ...existing.modules.antiAfk, ...(patch.modules.antiAfk ?? {}) },
+            chat: { ...existing.modules.chat, ...(patch.modules.chat ?? {}) },
+            navigation: { ...existing.modules.navigation, ...(patch.modules.navigation ?? {}) },
+            survival: { ...existing.modules.survival, ...(patch.modules.survival ?? {}) },
+            defense: { ...existing.modules.defense, ...(patch.modules.defense ?? {}) },
             startupMacros: patch.modules.startupMacros ?? existing.modules.startupMacros,
           }
         : existing.modules,

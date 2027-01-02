@@ -8,6 +8,7 @@ import { redactSensitiveText } from '../../shared/redact.js';
 export class AppDatabase {
   private readonly db: Database.Database;
   public readonly filePath: string;
+  private logInsertCount = 0;
 
   constructor(filePath: string) {
     this.filePath = path.resolve(filePath);
@@ -170,7 +171,8 @@ export class AppDatabase {
       );
 
     // Keep table bounded to last 5000 rows
-    if (entry.id % 100 === 0) {
+    this.logInsertCount += 1;
+    if (this.logInsertCount % 100 === 0) {
       this.db
         .prepare(
           `DELETE FROM event_logs WHERE id NOT IN (SELECT id FROM event_logs ORDER BY id DESC LIMIT 5000)`

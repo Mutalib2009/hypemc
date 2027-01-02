@@ -6,6 +6,7 @@ import type { NotificationService } from './notifier.js';
 export class RulesEngine {
   private rules: AutomationRule[] = [];
   private intervalTimers = new Map<string, NodeJS.Timeout>();
+  private lastTriggered = new Map<string, number>();
 
   constructor(
     private readonly botManager: BotManager,
@@ -31,9 +32,40 @@ export class RulesEngine {
     if (rule.trigger.type !== 'interval') return;
     const ms = Math.max(1000, rule.trigger.intervalMs);
     const timer = setInterval(() => {
-      this.executeRule(rule, {});
+      this.runIntervalRule(rule);
     }, ms);
     this.intervalTimers.set(rule.id, timer);
+  }
+
+  private runIntervalRule(rule: AutomationRule): void {
+    const cond = rule.condition;
+    if (!cond || (!cond.botId && !cond.group && typeof cond.healthBelow !== 'number' && !cond.contains)) {
+      this.executeRule(rule, {});
+      return;
+    }
+    // Interval triggers carry no message text, so a "contains" filter cannot match.
+    if (cond.contains) return;
+
+    let targets;
+    if (cond.botId) {
+      const bot = this.botManager.getBot(cond.botId);
+      targets = bot ? [bot] : [];
+    } else if (cond.group) {
+      targets = this.botManager.resolveTargets({ group: cond.group });
+    } else {
+      targets = this.botManager.resolveTargets({});
+    }
+
+    for (const bot of targets) {
+      const payload: Record<string, unknown> = {
+        botId: bot.id,
+        botName: bot.profile.name,
+        health: bot.getSnapshot().health,
+      };
+      if (this.matchesCondition(rule, payload)) {
+        this.executeRule(rule, payload, `${rule.id}:${bot.id}`);
+      }
+    }
   }
 
   public handleBotEvent(
@@ -68,11 +100,14 @@ export class RulesEngine {
     return true;
   }
 
-  private executeRule(rule: AutomationRule, payload: Record<string, unknown>): void {
+  private executeRule(rule: AutomationRule, payload: Record<string, unknown>, cooldownKey?: string): void {
     const now = Date.now();
-    if (rule.lastTriggeredAt && now - rule.lastTriggeredAt < rule.cooldownMs) {
+    const key = cooldownKey ?? rule.id;
+    const last = this.lastTriggered.get(key) ?? 0;
+    if (rule.cooldownMs > 0 && now - last < rule.cooldownMs) {
       return;
     }
+    this.lastTriggered.set(key, now);
     rule.lastTriggeredAt = now;
     this.onRuleTriggered?.(rule);
 

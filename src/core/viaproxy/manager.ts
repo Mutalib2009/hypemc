@@ -351,7 +351,10 @@ export class ViaProxyManager extends EventEmitter {
       }
       if (wasExpected) {
         instance.status = 'stopped';
-        this.instances.delete(key);
+        // Only remove the map entry if it still points to this instance (a newer one may share the key).
+        if (this.instances.get(key) === instance) {
+          this.instances.delete(key);
+        }
         logger.info('viaproxy', `ViaProxy köprüsü kapatıldı: ${key}`);
       } else {
         instance.status = 'error';

@@ -14,8 +14,20 @@ import { registerApiRoutes } from './routes.js';
 import { createAuthGuard } from './security.js';
 import { WsHub } from './ws-hub.js';
 
+function isLocalOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    const h = url.hostname.toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
 async function bootstrap() {
   const config = loadServerConfig();
+  logger.setMaxBufferSize(config.logBufferSize);
 
   // Safety net: isolate any stray mineflayer / socket async errors from killing the manager
   process.on('uncaughtException', (err) => {
@@ -118,11 +130,7 @@ async function bootstrap() {
     done(null, {
       origin: (origin, cb) => {
         if (!origin) return cb(null, true);
-        if (
-          origin.startsWith('http://127.0.0.1') ||
-          origin.startsWith('http://localhost') ||
-          config.allowedOrigins.includes(origin)
-        ) {
+        if (isLocalOrigin(origin) || config.allowedOrigins.includes(origin)) {
           return cb(null, true);
         }
         cb(new Error('CORS reddedildi'), false);

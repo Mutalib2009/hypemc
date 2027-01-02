@@ -288,9 +288,8 @@ export class BotInstance extends EventEmitter {
         connectPort = bridge.localPort;
         mineflayerVersion = bridge.clientVersion;
       } else {
-        // Mineflayer expects exact tested/supported version string
-        const regEntry = registry.getByVersion(plan.selectedVersion);
-        if (regEntry?.aliases?.includes('26.1')) {
+        // Mineflayer expects exact tested/supported version string (26.1 / 26.1.1 / 26.1.2 share protocol 775)
+        if (plan.selectedVersion === '26.1' || plan.selectedVersion.startsWith('26.1.')) {
           mineflayerVersion = '26.1';
         }
       }
@@ -354,7 +353,11 @@ export class BotInstance extends EventEmitter {
       this.lastError = msg;
       logger.error('error', `Bağlantı başlatma hatası: ${msg}`, this.logRef());
       this.emit('event', 'error', { botId: this.profile.id, botName: this.profile.name, message: msg });
-      this.handleFailureAndMaybeReconnect(msg, 'temporary', true);
+      // Missing Java / ViaProxy.jar is a configuration problem; retrying cannot fix it.
+      const classification: KickClassification = /java kurulu değil|viaproxy\.jar bulunamadı/i.test(msg)
+        ? 'permanent'
+        : 'temporary';
+      this.handleFailureAndMaybeReconnect(msg, classification, true);
     }
   }
 
@@ -756,9 +759,14 @@ export class BotInstance extends EventEmitter {
         ? bot.player.ping
         : bot?.players?.[this.profile.username]?.ping ?? 0;
 
+    // Never expose proxy credentials in API/WebSocket snapshots.
+    const safeProfile: BotProfile = this.profile.proxy.password
+      ? { ...this.profile, proxy: { ...this.profile.proxy, password: '***' } }
+      : this.profile;
+
     return {
       id: this.profile.id,
-      profile: this.profile,
+      profile: safeProfile,
       state: this.fsm.state,
       detectedVersion: this.detectedVersion,
       activeVersion: this.activeVersion,
