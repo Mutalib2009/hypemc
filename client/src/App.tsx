@@ -45,7 +45,7 @@ export function App() {
   const handleUnauthorized = useCallback(() => {
     setAuthRequired(true);
     setAuthenticated(false);
-    setAuthError('Yetkisiz erişim: geçerli API token gerekli.');
+    setAuthError('Oturum doğrulanamadı. Lütfen tekrar giriş yapın.');
   }, []);
 
   useEffect(() => {

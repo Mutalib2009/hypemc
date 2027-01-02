@@ -1,16 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Bot,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  Lock,
-  ShieldAlert,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
+import { ArrowRight, Bot, Eye, EyeOff, KeyRound, Loader2, Lock, ShieldAlert } from 'lucide-react';
 import { api, setStoredPanelToken } from '../lib/api';
 
 interface AuthGateModalProps {
@@ -44,7 +33,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
     e.preventDefault();
     const cleaned = token.trim();
     if (!cleaned) {
-      setError('Lütfen PANEL_TOKEN değerini girin.');
+      setError('Lütfen token girin.');
       return;
     }
 
@@ -56,7 +45,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
       setToken('');
       onAuthenticated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Yetkisiz erişim: geçerli API token gerekli.');
+      setError(err instanceof Error ? err.message : 'Giriş başarısız. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -111,10 +100,9 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
           </div>
 
           <div>
-            <h1 className="text-lg font-bold text-slate-100">API Token ile Giriş</h1>
+            <h1 className="text-lg font-bold text-slate-100">Panele Giriş</h1>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Bu sunucuda <code className="font-mono text-cyan-300">PANEL_TOKEN</code> koruması etkin. Panele erişmek için
-              token değerini girin.
+              Devam etmek için erişim token'ını gir.
             </p>
           </div>
 
@@ -130,12 +118,9 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
           )}
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="panel-token-input" className="text-[11px] font-medium text-slate-300">
-                PANEL_TOKEN
-              </label>
-              <span className="text-[10px] font-mono text-slate-500">Bearer / Çerez</span>
-            </div>
+            <label htmlFor="panel-token-input" className="text-[11px] font-medium text-slate-300">
+              Erişim Token'ı
+            </label>
             <div className="relative group">
               <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-3 group-focus-within:text-cyan-300 transition-colors" />
               <input
@@ -147,7 +132,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
                   setToken(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="Token değerini yapıştırın..."
+                placeholder="Tokenı buraya yaz..."
                 autoComplete="current-password"
                 spellCheck={false}
                 disabled={submitting}
@@ -183,32 +168,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
             )}
           </button>
 
-          <div className="rounded-xl bg-slate-950/60 border border-slate-400/12 p-3.5 space-y-2.5 text-[11px]">
-            <div className="flex items-start gap-2.5">
-              <Terminal className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
-              <div className="text-slate-400 leading-relaxed">
-                Token, sunucudaki <code className="font-mono text-slate-200">.env</code> dosyasında{' '}
-                <code className="font-mono text-cyan-300">PANEL_TOKEN=</code> satırındadır.
-              </div>
-            </div>
-            <div className="h-px bg-slate-400/10" />
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-              <div className="text-slate-400 leading-relaxed">
-                Sadece kendi bilgisayarında (<code className="font-mono text-slate-200">HOST=127.0.0.1</code>) şifresiz
-                kullanmak için <code className="font-mono text-slate-200">PANEL_TOKEN</code> alanını boş bırakıp sunucuyu
-                yeniden başlat.
-              </div>
-            </div>
-          </div>
 
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 pt-1">
-            <span>Token bu tarayıcıda saklanır</span>
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-soft" />
-              HTTPS / Yerel Loopback
-            </span>
-          </div>
         </div>
       </form>
     </div>

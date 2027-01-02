@@ -95,7 +95,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
         ok: false,
         authRequired: true,
         authenticated: false,
-        error: 'Geçersiz API token. .env dosyasındaki PANEL_TOKEN değerini kontrol edin.',
+        error: 'Geçersiz giriş bilgisi. Lütfen tekrar deneyin.',
       });
     }
     authFailures.delete(ip);
