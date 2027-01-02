@@ -130,6 +130,7 @@ export class BotInstance extends EventEmitter {
     this.lastError = null;
     this.lastKickReason = null;
     this.kickClassification = null;
+    this.reconnectAttempt = 0;
     this.fallbackAttempt = 0;
     this.fallbackChain = [];
     this.lowHealthAlerted = false;
@@ -529,6 +530,18 @@ export class BotInstance extends EventEmitter {
       this.emit('event', 'error', { botId: this.profile.id, botName: this.profile.name, message: msg });
       if (isProtocolMismatchError(msg) && /partialreaderror|unsupported protocol|outdated/i.test(msg)) {
         this.handleFailureAndMaybeReconnect(msg, 'protocol', false);
+        return;
+      }
+      // Some connection failures emit only "error" (no "end"); start the reconnect flow here.
+      const preActive =
+        this.fsm.state === 'RESOLVING' ||
+        this.fsm.state === 'PINGING' ||
+        this.fsm.state === 'BRIDGING' ||
+        this.fsm.state === 'CONNECTING' ||
+        this.fsm.state === 'LOGGING_IN' ||
+        this.fsm.state === 'SPAWNING';
+      if (preActive && /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|connect|socket|network|timeout/i.test(msg)) {
+        this.handleFailureAndMaybeReconnect(msg, 'temporary', false);
       }
     });
 

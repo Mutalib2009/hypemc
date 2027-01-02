@@ -42,6 +42,13 @@ interface ManagedInstance {
   readyPromise: Promise<number> | null;
 }
 
+export interface BridgeResult {
+  localHost: string;
+  localPort: number;
+  key: string;
+  clientVersion: string;
+}
+
 export async function checkJavaInstallation(javaPath = 'java'): Promise<JavaCheckResult> {
   try {
     const { stdout, stderr } = await execFileAsync(javaPath, ['-version'], { timeout: 5000 });
@@ -156,6 +163,7 @@ export function buildViaProxyConfig(localPort: number, host: string, port: numbe
 export class ViaProxyManager extends EventEmitter {
   private readonly options: ViaProxyManagerOptions;
   private readonly instances = new Map<string, ManagedInstance>();
+  private readonly pendingBridges = new Map<string, Promise<BridgeResult>>();
   private javaCache: JavaCheckResult | null = null;
   private shuttingDown = false;
 
@@ -218,8 +226,19 @@ export class ViaProxyManager extends EventEmitter {
     };
   }
 
-  private emitStatus(): void {
+  public emitStatus(): void {
     void this.getStatus().then((status) => this.emit('status', status));
+  }
+
+  private scheduleIdleShutdown(instance: ManagedInstance): void {
+    if (instance.idleTimer) return;
+    instance.idleTimer = setTimeout(() => {
+      instance.idleTimer = null;
+      if (instance.activeBots.size === 0) {
+        logger.info('viaproxy', `Boşta kalan ViaProxy köprüsü kapatılıyor: ${instance.key}`);
+        void this.stopInstance(instance.key);
+      }
+    }, this.options.idleTimeoutMs);
   }
 
   /**
@@ -231,7 +250,7 @@ export class ViaProxyManager extends EventEmitter {
     targetPort: number;
     targetVersion: string;
     authMode: 'offline' | 'microsoft';
-  }): Promise<{ localHost: string; localPort: number; key: string; clientVersion: string }> {
+  }): Promise<BridgeResult> {
     if (this.shuttingDown) {
       throw new Error('Sistem kapatılıyor; yeni ViaProxy köprüsü açılamaz');
     }
@@ -251,6 +270,23 @@ export class ViaProxyManager extends EventEmitter {
     }
 
     const key = `${params.targetHost.toLowerCase()}:${params.targetPort}@${params.targetVersion}`;
+
+    // Another acquire for the same key may still be spawning its JVM. Wait for it instead of spawning twice.
+    const pending = this.pendingBridges.get(key);
+    if (pending) {
+      const bridge = await pending;
+      const inst = this.instances.get(key);
+      if (inst && inst.status !== 'stopping' && inst.status !== 'stopped') {
+        if (inst.idleTimer) {
+          clearTimeout(inst.idleTimer);
+          inst.idleTimer = null;
+        }
+        inst.activeBots.add(params.botId);
+        this.emitStatus();
+      }
+      return bridge;
+    }
+
     const existing = this.instances.get(key);
     if (existing && (existing.status === 'ready' || existing.status === 'starting')) {
       if (existing.idleTimer) {
@@ -259,7 +295,9 @@ export class ViaProxyManager extends EventEmitter {
       }
       existing.activeBots.add(params.botId);
       if (existing.readyPromise) {
-        await existing.readyPromise;
+        await existing.readyPromise.catch((err: unknown) => {
+          throw err instanceof Error ? err : new Error(String(err));
+        });
       }
       this.emitStatus();
       return {
@@ -269,7 +307,27 @@ export class ViaProxyManager extends EventEmitter {
         clientVersion: existing.clientVersion,
       };
     }
+    if (existing) {
+      // Clean up a dead/errored instance before reusing the key.
+      await this.stopInstance(key);
+    }
 
+    const startPromise = this.startBridgeInstance(params, key, jarPath);
+    this.pendingBridges.set(key, startPromise);
+    try {
+      return await startPromise;
+    } finally {
+      if (this.pendingBridges.get(key) === startPromise) {
+        this.pendingBridges.delete(key);
+      }
+    }
+  }
+
+  private async startBridgeInstance(
+    params: { botId: string; targetHost: string; targetPort: number; targetVersion: string },
+    key: string,
+    jarPath: string
+  ): Promise<BridgeResult> {
     const localPort = await allocateFreeLoopbackPort();
     const instDir = path.resolve(this.options.workDir, 'instances', sanitizeKeySegment(key));
     fs.mkdirSync(instDir, { recursive: true });
@@ -369,6 +427,10 @@ export class ViaProxyManager extends EventEmitter {
         instance.status = 'ready';
         instance.lastError = null;
         logger.info('viaproxy', `ViaProxy köprüsü hazır: 127.0.0.1:${localPort} (${params.targetVersion})`);
+        // Bot may have released the bridge while the JVM was still starting.
+        if (instance.activeBots.size === 0) {
+          this.scheduleIdleShutdown(instance);
+        }
         this.emitStatus();
         return localPort;
       })
@@ -396,13 +458,7 @@ export class ViaProxyManager extends EventEmitter {
     inst.activeBots.delete(botId);
 
     if (inst.activeBots.size === 0 && inst.status === 'ready') {
-      if (inst.idleTimer) clearTimeout(inst.idleTimer);
-      inst.idleTimer = setTimeout(() => {
-        if (inst.activeBots.size === 0) {
-          logger.info('viaproxy', `Boşta kalan ViaProxy köprüsü kapatılıyor: ${key}`);
-          void this.stopInstance(key);
-        }
-      }, this.options.idleTimeoutMs);
+      this.scheduleIdleShutdown(inst);
     }
     this.emitStatus();
   }

@@ -133,6 +133,9 @@ export function App() {
   };
 
   const handleDeleteBot = async (id: string) => {
+    const target = ws.bots.find((b) => b.id === id);
+    const label = target ? `${target.profile.name} (${target.profile.host}:${target.profile.port})` : id;
+    if (!window.confirm(`Bu bot profili kalıcı olarak silinsin mi?\n${label}`)) return;
     try {
       await api.deleteBot(id);
       if (selectedBotId === id) setSelectedBotId(null);

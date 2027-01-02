@@ -24,6 +24,9 @@ export class ChatCenterModule {
 
   public updateConfig(config: ChatConfig): void {
     this.config = config;
+    if (!config.enabled) {
+      this.queue.length = 0;
+    }
     this.configureRepeat();
   }
 
@@ -47,7 +50,7 @@ export class ChatCenterModule {
 
   public enqueue(message: string): void {
     const clean = message.trim();
-    if (!clean || this.disposed) return;
+    if (!clean || this.disposed || !this.config.enabled) return;
     if (this.queue.length >= 25) {
       this.onError('Sohbet kuyruğu dolu; mesaj düşürüldü (spam koruması).');
       return;
@@ -57,15 +60,15 @@ export class ChatCenterModule {
   }
 
   private async drainQueue(): Promise<void> {
-    if (this.sending || this.disposed) return;
+    if (this.sending || this.disposed || !this.config.enabled) return;
     this.sending = true;
     try {
-      while (this.queue.length > 0 && !this.disposed) {
+      while (this.queue.length > 0 && !this.disposed && this.config.enabled) {
         const waitMs = Math.max(0, this.config.minIntervalMs - (Date.now() - this.lastSentAt));
         if (waitMs > 0) {
           await new Promise((r) => setTimeout(r, waitMs));
         }
-        if (this.disposed) break;
+        if (this.disposed || !this.config.enabled) break;
         const next = this.queue.shift();
         if (!next) continue;
         try {

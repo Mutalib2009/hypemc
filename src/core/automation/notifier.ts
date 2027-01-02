@@ -61,6 +61,11 @@ export class NotificationService {
     if (now - prev < Math.max(1000, this.config.rateLimitMs)) {
       return;
     }
+    if (this.lastSentAt.size > 500) {
+      for (const [k, ts] of this.lastSentAt) {
+        if (now - ts > 60 * 60 * 1000) this.lastSentAt.delete(k);
+      }
+    }
     this.lastSentAt.set(rateKey, now);
 
     const safeTitle = redactSensitiveText(title);
@@ -117,10 +122,10 @@ export class NotificationService {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        // Plain text avoids Telegram "can't parse entities" errors on names with _ or *.
         body: JSON.stringify({
           chat_id: chatId,
-          text: `*${title}*\n${message}`,
-          parse_mode: 'Markdown',
+          text: `${title}\n${message}`,
           disable_web_page_preview: true,
         }),
         signal: AbortSignal.timeout(8000),

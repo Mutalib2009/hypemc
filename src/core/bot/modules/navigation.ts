@@ -9,6 +9,7 @@ export class NavigationModule {
   private lastPos: { x: number; y: number; z: number } | null = null;
   private stuckTicks = 0;
   private activeTask: string | null = null;
+  private lastErrorMessage: string | null = null;
   private disposed = false;
   private config: NavigationConfig;
 
@@ -26,6 +27,16 @@ export class NavigationModule {
 
   public getTask(): string | null {
     return this.activeTask;
+  }
+
+  public getLastError(): string | null {
+    return this.lastErrorMessage;
+  }
+
+  private fail(msg: string): false {
+    this.lastErrorMessage = msg;
+    this.onError(msg);
+    return false;
   }
 
   public updateConfig(config: NavigationConfig): void {
@@ -110,56 +121,57 @@ export class NavigationModule {
     }
   }
 
-  public goTo(x: number, y: number, z: number, range = 1): void {
+  public goTo(x: number, y: number, z: number, range = 1): boolean {
+    this.lastErrorMessage = null;
     if (!this.config.enabled) {
-      this.onError('Navigasyon modülü devre dışı.');
-      return;
+      return this.fail('Navigasyon modülü devre dışı.');
     }
     this.clearOrbit();
     const pfApi = this.getPathfinderApi();
     if (!pfApi || !this.plugins.pathfinder) {
-      this.onError('Navigasyon kullanılamıyor: pathfinder eklentisi bu sürümde devre dışı.');
-      return;
+      return this.fail('Navigasyon kullanılamıyor: pathfinder eklentisi bu sürümde devre dışı.');
     }
     this.configureMovements();
     this.activeTask = `Gidiyor: ${Math.round(x)}, ${Math.round(y)}, ${Math.round(z)}`;
     pfApi.setGoal(new this.plugins.pathfinder.goals.GoalNear(x, y, z, range));
     this.onInfo(`Hedefe yönlendirildi: (${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)})`);
+    return true;
   }
 
-  public followPlayer(playerName: string, range = 2.5): void {
+  public followPlayer(playerName: string, range = 2.5): boolean {
+    this.lastErrorMessage = null;
     if (!this.config.enabled) {
-      this.onError('Navigasyon modülü devre dışı.');
-      return;
+      return this.fail('Navigasyon modülü devre dışı.');
     }
     this.clearOrbit();
     const pfApi = this.getPathfinderApi();
     if (!pfApi || !this.plugins.pathfinder) {
-      this.onError('Takip kullanılamıyor: pathfinder eklentisi bu sürümde devre dışı.');
-      return;
+      return this.fail('Takip kullanılamıyor: pathfinder eklentisi bu sürümde devre dışı.');
     }
     const target = this.bot.players[playerName]?.entity;
     if (!target) {
-      this.onError(`Oyuncu görüş alanında değil: ${playerName}`);
-      return;
+      return this.fail(`Oyuncu görüş alanında değil: ${playerName}`);
     }
     this.configureMovements();
     this.activeTask = `Takip: ${playerName}`;
     pfApi.setGoal(new this.plugins.pathfinder.goals.GoalFollow(target, range), true);
     this.onInfo(`Oyuncu takip ediliyor: ${playerName}`);
+    return true;
   }
 
-  public orbitPlayer(playerName: string, radius = 4): void {
+  public orbitPlayer(playerName: string, radius = 4): boolean {
+    this.lastErrorMessage = null;
     if (!this.config.enabled) {
-      this.onError('Navigasyon modülü devre dışı.');
-      return;
+      return this.fail('Navigasyon modülü devre dışı.');
     }
-    this.stop();
     const pfApi = this.getPathfinderApi();
     if (!pfApi || !this.plugins.pathfinder) {
-      this.onError('Orbit kullanılamıyor: pathfinder eklentisi devre dışı.');
-      return;
+      return this.fail('Orbit kullanılamıyor: pathfinder eklentisi devre dışı.');
     }
+    if (!this.bot.players[playerName]) {
+      return this.fail(`Oyuncu görüş alanında değil: ${playerName}`);
+    }
+    this.stop();
     let angle = 0;
     this.activeTask = `Orbit: ${playerName}`;
     this.onInfo(`Orbit başlatıldı: ${playerName} (r=${radius})`);
@@ -173,14 +185,15 @@ export class NavigationModule {
       const ty = target.position.y;
       pfApi.setGoal(new this.plugins.pathfinder!.goals.GoalNear(tx, ty, tz, 1));
     }, 900);
+    return true;
   }
 
-  public goHome(): void {
+  public goHome(): boolean {
+    this.lastErrorMessage = null;
     if (!this.config.home) {
-      this.onError('Ev (home) konumu tanımlı değil.');
-      return;
+      return this.fail('Ev (home) konumu tanımlı değil.');
     }
-    this.goTo(this.config.home.x, this.config.home.y, this.config.home.z, 1);
+    return this.goTo(this.config.home.x, this.config.home.y, this.config.home.z, 1);
   }
 
   public async collectBlock(blockName: string, count = 16): Promise<void> {
@@ -240,17 +253,24 @@ export class NavigationModule {
       if (!chestBlock) return;
       this.activeTask = 'Sandığa aktarıyor';
       const chest = await this.bot.openContainer(chestBlock);
-      let moved = 0;
-      for (const item of [...this.bot.inventory.items()]) {
+      try {
+        let moved = 0;
+        for (const item of [...this.bot.inventory.items()]) {
+          try {
+            await chest.deposit(item.type, item.metadata, item.count);
+            moved += item.count;
+          } catch {
+            break;
+          }
+        }
+        this.onInfo(`Sandığa ${moved} eşya aktarıldı.`);
+      } finally {
         try {
-          await chest.deposit(item.type, item.metadata, item.count);
-          moved += item.count;
+          chest.close();
         } catch {
-          break;
+          // ignore if server already closed the window
         }
       }
-      chest.close();
-      this.onInfo(`Sandığa ${moved} eşya aktarıldı.`);
     } catch (err) {
       this.onError(`Sandık aktarım hatası: ${err instanceof Error ? err.message : String(err)}`);
     } finally {

@@ -75,19 +75,36 @@ export class AppDatabase {
     `);
   }
 
+  private static parseJson<T>(raw: string): T | null {
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+  }
+
   // --- Bot Profiles ---
   public listBotProfiles(): BotProfile[] {
     const rows = this.db.prepare('SELECT data_json FROM bot_profiles ORDER BY created_at ASC').all() as Array<{
       data_json: string;
     }>;
-    return rows.map((r) => normalizeStoredProfile(JSON.parse(r.data_json) as BotProfile));
+    const out: BotProfile[] = [];
+    for (const row of rows) {
+      const parsed = AppDatabase.parseJson<BotProfile>(row.data_json);
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.id !== 'string') continue;
+      out.push(normalizeStoredProfile(parsed));
+    }
+    return out;
   }
 
   public getBotProfile(id: string): BotProfile | null {
     const row = this.db.prepare('SELECT data_json FROM bot_profiles WHERE id = ?').get(id) as
       | { data_json: string }
       | undefined;
-    return row ? normalizeStoredProfile(JSON.parse(row.data_json) as BotProfile) : null;
+    if (!row) return null;
+    const parsed = AppDatabase.parseJson<BotProfile>(row.data_json);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return normalizeStoredProfile(parsed);
   }
 
   public upsertBotProfile(profile: BotProfile): void {
@@ -119,7 +136,14 @@ export class AppDatabase {
     const rows = this.db.prepare('SELECT data_json FROM automation_rules ORDER BY created_at ASC').all() as Array<{
       data_json: string;
     }>;
-    return rows.map((r) => JSON.parse(r.data_json) as AutomationRule);
+    const out: AutomationRule[] = [];
+    for (const row of rows) {
+      const parsed = AppDatabase.parseJson<AutomationRule>(row.data_json);
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.actions)) {
+        out.push(parsed);
+      }
+    }
+    return out;
   }
 
   public upsertRule(rule: AutomationRule): void {
@@ -162,7 +186,12 @@ export class AppDatabase {
     const rows = this.db
       .prepare('SELECT result_json FROM server_cache ORDER BY updated_at DESC LIMIT ?')
       .all(limit) as Array<{ result_json: string }>;
-    return rows.map((r) => JSON.parse(r.result_json) as PingResult);
+    const out: PingResult[] = [];
+    for (const row of rows) {
+      const parsed = AppDatabase.parseJson<PingResult>(row.result_json);
+      if (parsed && typeof parsed === 'object') out.push(parsed);
+    }
+    return out;
   }
 
   // --- Event Logs (persists warnings, errors, kicks, and system milestones) ---
@@ -193,13 +222,22 @@ export class AppDatabase {
     }
   }
 
-  public getPersistedEvents(limit = 200): Array<Omit<LogEntry, 'raw'>> {
-    const rows = this.db
-      .prepare(
-        `SELECT id, timestamp, level, source, bot_id AS botId, bot_name AS botName, message
-         FROM event_logs ORDER BY id DESC LIMIT ?`
-      )
-      .all(limit) as Array<Omit<LogEntry, 'raw'>>;
+  public getPersistedEvents(limit = 200, botId?: string): Array<Omit<LogEntry, 'raw'>> {
+    const rows = (
+      botId
+        ? this.db
+            .prepare(
+              `SELECT id, timestamp, level, source, bot_id AS botId, bot_name AS botName, message
+               FROM event_logs WHERE bot_id = ? ORDER BY id DESC LIMIT ?`
+            )
+            .all(botId, limit)
+        : this.db
+            .prepare(
+              `SELECT id, timestamp, level, source, bot_id AS botId, bot_name AS botName, message
+               FROM event_logs ORDER BY id DESC LIMIT ?`
+            )
+            .all(limit)
+    ) as Array<Omit<LogEntry, 'raw'>>;
     return rows.reverse();
   }
 
@@ -227,7 +265,20 @@ export class AppDatabase {
   }
 
   public getNotificationConfig(envDefaults: StoredNotificationConfig): StoredNotificationConfig {
-    return this.getSetting<StoredNotificationConfig>('notifications', envDefaults);
+    const stored = this.getSetting<Partial<StoredNotificationConfig> | null>('notifications', null);
+    if (!stored || typeof stored !== 'object') return envDefaults;
+    return {
+      ...envDefaults,
+      ...stored,
+      events: {
+        ...envDefaults.events,
+        ...(stored.events && typeof stored.events === 'object' ? stored.events : {}),
+      },
+      rateLimitMs:
+        typeof stored.rateLimitMs === 'number' && Number.isFinite(stored.rateLimitMs)
+          ? Math.max(1000, stored.rateLimitMs)
+          : envDefaults.rateLimitMs,
+    };
   }
 
   public saveNotificationConfig(config: StoredNotificationConfig): void {

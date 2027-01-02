@@ -106,11 +106,12 @@ export function createAuthGuard(panelToken: string) {
     if (PUBLIC_API_PATHS.has(pathname)) return;
 
     if (!isRequestAuthorized(req, panelToken)) {
-      await reply.code(401).send({
+      return reply.code(401).send({
         error: 'Yetkisiz erişim: geçerli API token gerekli.',
         authRequired: true,
       });
     }
+    return undefined;
   };
 }
 

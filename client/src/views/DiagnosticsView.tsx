@@ -91,7 +91,7 @@ export const DiagnosticsView: React.FC<DiagnosticsViewProps> = ({ onNotify, onTo
             type="password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder="Opsiyonel PANEL_TOKEN değeri..."
+            placeholder="API token değerini gir..."
             className="hud-input flex-1 px-3 py-2 rounded-lg text-xs font-mono"
           />
           <button

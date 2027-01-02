@@ -30,10 +30,13 @@ export const ConsoleView: React.FC<ConsoleViewProps> = ({ bots, logs, onClearLog
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!targetBotId && bots[0]?.id) {
-      setTargetBotId(bots[0].id);
+    if (!targetBotId || !bots.some((b) => b.id === targetBotId)) {
+      setTargetBotId(bots[0]?.id ?? '');
     }
-  }, [bots, targetBotId]);
+    if (botFilter !== 'all' && !bots.some((b) => b.id === botFilter)) {
+      setBotFilter('all');
+    }
+  }, [bots, targetBotId, botFilter]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

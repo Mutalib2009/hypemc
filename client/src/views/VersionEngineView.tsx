@@ -131,7 +131,14 @@ export const VersionEngineView: React.FC<VersionEngineViewProps> = ({ versions, 
                 </div>
                 <button
                   type="button"
-                  onClick={() => void api.stopViaProxyInstance(inst.key)}
+                  onClick={async () => {
+                    try {
+                      await api.stopViaProxyInstance(inst.key);
+                      onNotify('info', 'Köprü Kapatıldı', `${inst.targetHost}:${inst.targetPort} köprüsü durduruldu.`);
+                    } catch (err) {
+                      onNotify('error', 'Kapatma Hatası', err instanceof Error ? err.message : String(err));
+                    }
+                  }}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded bg-red-500/15 border border-red-500/35 text-red-300 text-[11px] cursor-pointer"
                 >
                   <Square className="w-3 h-3" /> Kapat

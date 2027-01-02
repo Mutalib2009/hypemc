@@ -45,6 +45,17 @@ export const LiveControlView: React.FC<LiveControlViewProps> = ({
   }
 
   const sendNav = async (payload: Record<string, unknown>, label: string) => {
+    if (payload.mode === 'goto') {
+      const coords = [payload.x, payload.y, payload.z];
+      if (!coords.every((value) => typeof value === 'number' && Number.isFinite(value))) {
+        onNotify('warn', label, 'Geçerli X, Y, Z koordinatları girin.');
+        return;
+      }
+    }
+    if (payload.mode === 'collect' && !String(payload.blockName ?? '').trim()) {
+      onNotify('warn', label, 'Toplanacak blok adını girin (örn. oak_log).');
+      return;
+    }
     try {
       await api.sendNavigation(bot.id, payload);
       onNotify('success', label, `${bot.profile.name} güncellendi.`);
@@ -248,7 +259,7 @@ export const LiveControlView: React.FC<LiveControlViewProps> = ({
                     toggleModule({ antiAfk: { ...bot.profile.modules.antiAfk, enabled: v } }, 'Anti-AFK'),
                 },
                 {
-                  label: 'Anti-AFK Hareket (Yürü / Zıpla / Koş)',
+                  label: 'Anti-AFK Aktif Yürüme',
                   checked: bot.profile.modules.antiAfk.walk ?? true,
                   onChange: (v: boolean) =>
                     toggleModule({ antiAfk: { ...bot.profile.modules.antiAfk, walk: v } }, 'Anti-AFK Hareket'),

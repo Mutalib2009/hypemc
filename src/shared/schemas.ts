@@ -296,7 +296,7 @@ export const inventoryActionSchema = z.discriminatedUnion('action', [
 ]);
 
 export const automationRuleSchema = z.object({
-  id: z.string().min(1).max(64).optional(),
+  id: z.string().regex(/^[a-zA-Z0-9._-]{1,64}$/, 'Geçersiz kural ID').optional(),
   name: z.string().trim().min(1).max(64),
   enabled: z.boolean().default(true),
   trigger: z.discriminatedUnion('type', [

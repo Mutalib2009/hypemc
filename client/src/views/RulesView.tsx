@@ -200,8 +200,12 @@ export const RulesView: React.FC<RulesViewProps> = ({ onNotify }) => {
                 <button
                   type="button"
                   onClick={async () => {
-                    await api.deleteRule(r.id);
-                    await loadAll();
+                    try {
+                      await api.deleteRule(r.id);
+                      await loadAll();
+                    } catch (err) {
+                      onNotify('error', 'Silme Hatası', err instanceof Error ? err.message : String(err));
+                    }
                   }}
                   className="p-1.5 rounded text-slate-400 hover:text-red-300 hover:bg-red-500/15 cursor-pointer"
                 >

@@ -16,8 +16,8 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (initialError) setError(initialError);
-  }, [initialError]);
+    setError(initialError ?? null);
+  }, [initialError, open]);
 
   useEffect(() => {
     if (open) {
@@ -107,14 +107,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
             </p>
           </div>
 
-          {(error || initialError) && (
+          {error && (
             <div
-              key={error ?? initialError ?? 'err'}
+              key={error}
               role="alert"
               className="animate-shake rounded-xl p-3 border border-red-500/35 bg-red-500/10 text-xs text-red-200 flex items-start gap-2.5"
             >
               <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <span className="leading-relaxed">{error ?? initialError}</span>
+              <span className="leading-relaxed">{error}</span>
             </div>
           )}
 
@@ -134,7 +134,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
                   if (error) setError(null);
                 }}
                 placeholder="Tokenı buraya yaz..."
-                autoComplete="current-password"
+                autoComplete="off"
                 spellCheck={false}
                 disabled={submitting}
                 className="hud-input w-full pl-9 pr-11 py-2.5 rounded-xl text-xs font-mono disabled:opacity-60"
@@ -168,8 +168,6 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
               </>
             )}
           </button>
-
-
         </div>
       </form>
     </div>

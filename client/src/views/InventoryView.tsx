@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Backpack, Hand, Trash2 } from 'lucide-react';
 import type { BotRuntimeSnapshot, InventoryItemSnapshot } from '@shared/types';
 import { api } from '../lib/api';
@@ -42,7 +42,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onNotify,
 }) => {
   const bot = bots.find((b) => b.id === selectedBotId) ?? bots[0] ?? null;
-  const [hovered, setHovered] = useState<InventoryItemSnapshot | null>(null);
+  const botId = bot?.id ?? null;
+  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
+
+  useEffect(() => {
+    setHoveredSlot(null);
+  }, [botId]);
 
   const bySlot = useMemo(() => {
     const map = new Map<number, InventoryItemSnapshot>();
@@ -51,6 +56,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
     return map;
   }, [bot]);
+  const hovered = hoveredSlot !== null ? bySlot.get(hoveredSlot) ?? null : null;
 
   if (!bot) {
     return (
@@ -79,8 +85,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     return (
       <div
         key={slot}
-        onMouseEnter={() => item && setHovered(item)}
-        onMouseLeave={() => setHovered(null)}
+        onMouseEnter={() => setHoveredSlot(item ? slot : null)}
+        onMouseLeave={() => setHoveredSlot(null)}
         onClick={() => item && doAction({ action: 'equip', slot, destination: equipDestinationForSlot(slot) }, 'Eşya Kuşan')}
         className={`relative h-16 rounded-lg border flex flex-col items-center justify-center p-1 text-center transition cursor-pointer ${
           item

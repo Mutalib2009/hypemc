@@ -5,6 +5,8 @@ import type { LoadedPlugins } from '../plugins.js';
 export class SurvivalModule {
   private tickTimer: NodeJS.Timeout | null = null;
   private fishing = false;
+  private armorEquipBusy = false;
+  private nextFishAttemptAt = 0;
   private disposed = false;
   private config: SurvivalConfig;
 
@@ -68,9 +70,17 @@ export class SurvivalModule {
       if (this.disposed || !this.bot.entity) return;
       try {
         // 1. Auto armor equip
-        if (this.config.autoArmorEnabled && this.plugins.armorManagerAvailable) {
-          const am = (this.bot as unknown as { armorManager?: { equipAll?: () => void } }).armorManager;
-          am?.equipAll?.();
+        if (this.config.autoArmorEnabled && this.plugins.armorManagerAvailable && !this.armorEquipBusy) {
+          const am = (this.bot as unknown as { armorManager?: { equipAll?: () => Promise<void> | void } }).armorManager;
+          const result = am?.equipAll?.();
+          if (result && typeof (result as Promise<void>).then === 'function') {
+            this.armorEquipBusy = true;
+            void (result as Promise<void>)
+              .catch(() => undefined)
+              .finally(() => {
+                this.armorEquipBusy = false;
+              });
+          }
         }
 
         // 2. Low-health safety disconnect
@@ -116,7 +126,7 @@ export class SurvivalModule {
         }
 
         // 4. Auto fish loop
-        if (this.config.autoFishEnabled && !this.fishing) {
+        if (this.config.autoFishEnabled && !this.fishing && Date.now() >= this.nextFishAttemptAt) {
           void this.runFishCycle();
         }
       } catch (err) {
@@ -136,6 +146,8 @@ export class SurvivalModule {
       this.onInfo('Otomatik balıkçılık başlatıldı.');
       await this.bot.fish();
     } catch (err) {
+      // Wait before retrying so a failed cast (e.g. no water nearby) does not spam logs.
+      this.nextFishAttemptAt = Date.now() + 15000;
       if (this.config.autoFishEnabled && !this.disposed) {
         this.onError(`Balıkçılık durdu: ${err instanceof Error ? err.message : String(err)}`);
       }

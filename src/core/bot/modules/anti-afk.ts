@@ -29,6 +29,7 @@ export class AntiAfkModule {
   private readonly activeControls = new Set<ControlKey>();
   private lastPos: { x: number; y: number; z: number } | null = null;
   private stagnantChecks = 0;
+  private hadFirstCheck = false;
 
   constructor(
     private readonly bot: Bot,
@@ -110,6 +111,12 @@ export class AntiAfkModule {
   private checkStagnation(): boolean {
     const pos = this.bot.entity?.position;
     if (!pos) return false;
+    // Treat the first check as stagnant so the bot makes a real movement move soon after spawn.
+    if (!this.hadFirstCheck) {
+      this.hadFirstCheck = true;
+      this.lastPos = { x: pos.x, y: pos.y, z: pos.z };
+      return true;
+    }
     if (
       this.lastPos &&
       Math.hypot(pos.x - this.lastPos.x, pos.y - this.lastPos.y, pos.z - this.lastPos.z) < 0.08
@@ -157,7 +164,7 @@ export class AntiAfkModule {
   }
 
   private async jumpBriefly(durationMs: number): Promise<void> {
-    if (!this.bot.entity?.onGround) return;
+    if (!this.bot.entity?.onGround || this.disposed || !this.config.enabled) return;
     this.press('jump');
     await sleep(durationMs);
     if (!this.disposed) {
@@ -180,7 +187,7 @@ export class AntiAfkModule {
       if (this.config.sprint) this.press('sprint');
       this.press(dir);
       await sleep(450 + Math.floor(Math.random() * 400));
-      if (this.disposed) {
+      if (this.disposed || !this.config.enabled) {
         this.releaseControls();
         return;
       }
@@ -188,8 +195,10 @@ export class AntiAfkModule {
       if (this.config.jump && Math.random() < 0.4) {
         await this.jumpBriefly(180);
       }
-      this.release(dir);
-      if (this.config.sprint) this.release('sprint');
+      if (!this.disposed && this.config.enabled) {
+        this.release(dir);
+        if (this.config.sprint) this.release('sprint');
+      }
       return;
     }
 
@@ -205,6 +214,7 @@ export class AntiAfkModule {
     for (const dir of dirs) {
       const { dx, dz } = this.stepVector(dir);
       if (!this.isSafeStep(dx, dz)) continue;
+      if (this.disposed || !this.config.enabled) return;
       this.press(dir);
       await sleep(260);
       if (!this.disposed) this.release(dir);

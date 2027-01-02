@@ -138,10 +138,14 @@ export const SwarmView: React.FC<SwarmViewProps> = ({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void runSwarm(
-                { action: 'goto', x: Number(coordX), y: Number(coordY), z: Number(coordZ) },
-                'Toplu Yönlendirme'
-              );
+              const x = Number(coordX);
+              const y = Number(coordY);
+              const z = Number(coordZ);
+              if (![x, y, z].every((value) => Number.isFinite(value))) {
+                onNotify('warn', 'Toplu Yönlendirme', 'Geçerli X, Y, Z koordinatları girin.');
+                return;
+              }
+              void runSwarm({ action: 'goto', x, y, z }, 'Toplu Yönlendirme');
             }}
             className="flex gap-1.5"
           >

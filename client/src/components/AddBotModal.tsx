@@ -62,6 +62,10 @@ export const AddBotModal: React.FC<AddBotModalProps> = ({ open, versions, onClos
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (proxyType !== 'none' && !proxyHost.trim()) {
+      onNotify('warn', 'Proxy Adresi Gerekli', 'Proxy türü seçildi; proxy adresi girin veya proxy türünü kapatın.');
+      return;
+    }
     setSubmitting(true);
     try {
       const macros = startupCommands

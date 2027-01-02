@@ -23,12 +23,34 @@ interface GitHubReleaseResponse {
 
 const GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/ViaVersion/ViaProxy/releases/latest';
 
+interface InFlightDownload {
+  jarPath: string;
+  promise: Promise<ViaProxyDownloadResult> | null;
+}
+
+let inFlight: InFlightDownload | null = null;
+
 /**
  * Downloads the latest ViaProxy JAR from the official ViaVersion/ViaProxy GitHub release.
  * Writes atomically to a temporary file before renaming to avoid corrupted JARs.
+ * Concurrent calls for the same destination share one download.
  */
-export async function downloadLatestViaProxy(targetJarPath: string): Promise<ViaProxyDownloadResult> {
+export function downloadLatestViaProxy(targetJarPath: string): Promise<ViaProxyDownloadResult> {
   const absJarPath = path.resolve(targetJarPath);
+  if (inFlight && inFlight.jarPath === absJarPath && inFlight.promise) {
+    return inFlight.promise;
+  }
+
+  const entry: InFlightDownload = { jarPath: absJarPath, promise: null };
+  const promise = doDownload(absJarPath).finally(() => {
+    if (inFlight === entry) inFlight = null;
+  });
+  entry.promise = promise;
+  inFlight = entry;
+  return promise;
+}
+
+async function doDownload(absJarPath: string): Promise<ViaProxyDownloadResult> {
   fs.mkdirSync(path.dirname(absJarPath), { recursive: true });
 
   const metaRes = await fetch(GITHUB_LATEST_RELEASE_API, {
@@ -71,7 +93,13 @@ export async function downloadLatestViaProxy(targetJarPath: string): Promise<Via
       throw new Error(`İndirilen ViaProxy dosyası beklenenden küçük (${stat.size} byte).`);
     }
 
-    fs.renameSync(tmpPath, absJarPath);
+    try {
+      fs.renameSync(tmpPath, absJarPath);
+    } catch {
+      // Windows cannot rename over an existing file.
+      fs.rmSync(absJarPath, { force: true });
+      fs.renameSync(tmpPath, absJarPath);
+    }
     return {
       version: release.tag_name,
       assetName: jarAsset.name,

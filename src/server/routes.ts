@@ -162,6 +162,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
         `ViaProxy indirildi: ${result.assetName} (${result.version}) — ${(result.sizeBytes / (1024 * 1024)).toFixed(2)} MB`
       );
       wsHub.sendNotification('success', 'ViaProxy Hazır', `${result.assetName} (${result.version}) indirildi.`);
+      viaProxy.emitStatus();
       return { ok: true, result, status: await viaProxy.getStatus() };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -252,10 +253,19 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
       return reply.code(400).send({ error: 'Geçersiz güncelleme verisi', details: parsed.error.flatten() });
     }
     const patch = parsed.data;
+    let nextProxy = existing.proxy;
+    if (patch.proxy) {
+      const { password, ...proxyRest } = patch.proxy;
+      nextProxy = { ...existing.proxy, ...proxyRest };
+      // Snapshots mask the stored password as ***; never overwrite the real secret with the mask.
+      if (password !== undefined && password !== '***') {
+        nextProxy.password = password;
+      }
+    }
     const updated: BotProfile = {
       ...existing,
       ...patch,
-      proxy: patch.proxy ? { ...existing.proxy, ...patch.proxy } : existing.proxy,
+      proxy: nextProxy,
       modules: patch.modules
         ? {
             antiAfk: { ...existing.modules.antiAfk, ...(patch.modules.antiAfk ?? {}) },
@@ -336,22 +346,24 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
     if (!nav) return reply.code(409).send({ error: 'Bot aktif değil' });
 
     const cmd = parsed.data;
+    let started = true;
     switch (cmd.mode) {
       case 'goto':
-        nav.goTo(cmd.x, cmd.y, cmd.z);
+        started = nav.goTo(cmd.x, cmd.y, cmd.z);
         break;
       case 'follow':
-        nav.followPlayer(cmd.player, cmd.range);
+        started = nav.followPlayer(cmd.player, cmd.range);
         break;
       case 'orbit':
-        nav.orbitPlayer(cmd.player, cmd.radius);
+        started = nav.orbitPlayer(cmd.player, cmd.radius);
         break;
       case 'home':
-        nav.goHome();
+        started = nav.goHome();
         break;
       case 'set_home': {
         const home = bot.setHomeToCurrent();
-        if (home) db.upsertBotProfile(bot.profile);
+        if (!home) return reply.code(409).send({ error: 'Bot aktif değil veya konum bilgisi alınamadı.' });
+        db.upsertBotProfile(bot.profile);
         return { ok: true, home };
       }
       case 'stop':
@@ -363,6 +375,9 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
       case 'deposit':
         void nav.depositToNearestChest(cmd.radius);
         break;
+    }
+    if (!started) {
+      return reply.code(409).send({ error: nav.getLastError() ?? 'Navigasyon komutu başlatılamadı.' });
     }
     return { ok: true };
   });
@@ -403,7 +418,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: RoutesDeps):
     const q = req.query as { source?: string; botId?: string; limit?: string; persisted?: string };
     const limit = Math.min(1000, Math.max(10, Number(q.limit ?? 300) || 300));
     if (q.persisted === '1' || q.persisted === 'true') {
-      return { logs: db.getPersistedEvents(limit) };
+      return { logs: db.getPersistedEvents(limit, q.botId || undefined) };
     }
     const allowed: LogSource[] = ['chat', 'system', 'protocol', 'viaproxy', 'error'];
     const source = allowed.includes(q.source as LogSource) ? (q.source as LogSource) : undefined;
