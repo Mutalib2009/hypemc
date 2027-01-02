@@ -62,7 +62,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   const firstPort = viaProxy?.instances.find((i) => i.status === 'ready')?.localPort;
 
   return (
-    <header className="hud-panel-strong sticky top-0 z-30 h-14 px-3 lg:px-4 flex items-center justify-between gap-2 border-b border-slate-400/15">
+    <header className="hud-panel-strong sticky top-0 z-30 h-14 px-3 lg:px-4 flex items-center justify-between gap-2 border-b border-cyan-400/20 shadow-[0_10px_30px_-18px_rgba(34,230,255,0.55)]">
       {/* Left: Mobile toggle + live stats */}
       <div className="flex items-center gap-2 lg:gap-3 min-w-0">
         <button
@@ -135,7 +135,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         <button
           type="button"
           onClick={onOpenAddBot}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-cyan-200 text-xs font-medium transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500/25 to-purple-500/20 hover:from-cyan-500/35 hover:to-purple-500/30 border border-cyan-400/45 text-cyan-100 text-xs font-medium transition cursor-pointer shadow-[0_0_18px_-8px_rgba(34,230,255,0.85)]"
         >
           <Plus className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Bot Ekle</span>
@@ -164,7 +164,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         <button
           type="button"
           onClick={onKillSwitch}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-600/25 hover:bg-red-600/40 border border-red-500/50 text-red-200 text-xs font-semibold transition cursor-pointer shadow-lg shadow-red-950/30"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-red-600/35 to-fuchsia-600/30 hover:from-red-600/50 hover:to-fuchsia-600/45 border border-red-500/60 text-red-100 text-xs font-semibold transition cursor-pointer shadow-[0_0_22px_-7px_rgba(255,45,111,0.9)]"
           title="Acil Durdurma — Tüm botları ve kuyruğu anında kes"
         >
           <OctagonAlert className="w-3.5 h-3.5 text-red-400" />

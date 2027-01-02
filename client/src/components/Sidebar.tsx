@@ -57,19 +57,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="h-14 px-3 flex items-center justify-between border-b border-slate-400/15">
         {!compact && (
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500/25 to-fuchsia-500/25 border border-cyan-400/50 flex items-center justify-center shrink-0 shadow-[0_0_16px_-5px_rgba(34,230,255,0.85)]">
               <Bot className="w-4 h-4 text-cyan-300" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-bold tracking-tight text-slate-100 leading-none">
-                HypeMC <span className="text-cyan-400">ULT</span>
+              <div className="text-sm font-bold tracking-tight leading-none neon-title">
+                HypeMC ULT
               </div>
               <div className="text-[10px] font-mono text-slate-400 mt-0.5 truncate">v2.0 • 1.0–26.4.1</div>
             </div>
           </div>
         )}
         {compact && (
-          <div className="mx-auto w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
+          <div className="mx-auto w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500/25 to-fuchsia-500/25 border border-cyan-400/50 flex items-center justify-center shadow-[0_0_16px_-5px_rgba(34,230,255,0.85)]">
             <Bot className="w-4 h-4 text-cyan-300" />
           </div>
         )}
@@ -99,11 +99,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title={compact ? item.label : undefined}
               className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
                 active
-                  ? 'bg-cyan-500/15 text-cyan-200 border border-cyan-400/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
+                  ? 'bg-gradient-to-r from-cyan-500/20 via-purple-500/10 to-fuchsia-500/15 text-cyan-100 border border-cyan-400/45 shadow-[0_0_18px_-8px_rgba(34,230,255,0.9)]'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 hover:border-cyan-400/20 border border-transparent'
               } ${compact ? 'justify-center' : ''}`}
             >
-              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-cyan-400' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-cyan-300 drop-shadow-[0_0_6px_rgba(34,230,255,0.9)]' : 'text-slate-400'}`} />
               {!compact && <span className="truncate">{item.label}</span>}
             </button>
           );
@@ -127,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop rail */}
       <aside
-        className={`hidden lg:flex flex-col hud-panel-strong border-r border-slate-400/15 shrink-0 transition-all duration-200 ${
+        className={`hidden lg:flex flex-col hud-panel-strong border-r border-cyan-400/20 shrink-0 transition-all duration-200 ${
           collapsed ? 'w-16' : 'w-56'
         }`}
       >

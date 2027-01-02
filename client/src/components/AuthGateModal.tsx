@@ -58,8 +58,9 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[560px] rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="absolute bottom-0 right-0 w-[420px] h-[420px] rounded-full bg-emerald-500/[0.07] blur-3xl" />
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[560px] rounded-full bg-cyan-500/15 blur-3xl" />
+        <div className="absolute -bottom-24 -right-10 w-[440px] h-[440px] rounded-full bg-fuchsia-500/15 blur-3xl" />
+        <div className="absolute top-1/3 -left-24 w-[320px] h-[320px] rounded-full bg-purple-500/10 blur-3xl" />
         <div
           className="absolute inset-0 opacity-[0.18]"
           style={{
@@ -74,26 +75,26 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
 
       <form
         onSubmit={handleSubmit}
-        className="relative z-10 w-full max-w-md hud-panel-strong rounded-2xl border border-cyan-400/25 shadow-[0_0_70px_-20px_rgba(6,182,212,0.55)] overflow-hidden"
+        className="relative z-10 w-full max-w-md hud-panel-strong rounded-2xl border border-cyan-400/30 shadow-[0_0_80px_-18px_rgba(34,230,255,0.55),0_0_60px_-24px_rgba(233,53,196,0.55)] overflow-hidden"
       >
         {/* Top accent */}
-        <div className="h-1 w-full bg-gradient-to-r from-cyan-500 via-emerald-400 to-cyan-500" />
+        <div className="h-1 w-full neon-bar neon-flow bg-gradient-to-r from-cyan-400 via-purple-400 to-fuchsia-400" />
 
         <div className="p-6 sm:p-7 space-y-5">
           {/* Brand + heading */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center shrink-0 shadow-inner shadow-cyan-500/10">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500/20 to-fuchsia-500/20 border border-cyan-400/45 flex items-center justify-center shrink-0 shadow-[0_0_22px_-6px_rgba(34,230,255,0.8)]">
                 <Bot className="w-5.5 h-5.5 text-cyan-300" />
               </div>
               <div className="min-w-0">
-                <div className="text-base font-bold tracking-tight text-slate-100 leading-none">
-                  HypeMC <span className="text-cyan-400">ULT</span>
+                <div className="text-base font-bold tracking-tight leading-none neon-title">
+                  HypeMC ULT
                 </div>
                 <div className="text-[10px] font-mono text-slate-400 mt-1">Panel Girişi • v2.0</div>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono shrink-0">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-fuchsia-500/10 border border-fuchsia-400/35 text-fuchsia-300 text-[10px] font-mono shrink-0 shadow-[0_0_16px_-6px_rgba(255,77,216,0.7)]">
               <Lock className="w-3 h-3" />
               KORUMALI
             </span>
@@ -153,7 +154,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ open, initialError
           <button
             type="submit"
             disabled={submitting || !token.trim()}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500/30 to-emerald-500/25 hover:from-cyan-500/40 hover:to-emerald-500/35 border border-cyan-400/45 text-cyan-50 text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shadow-lg shadow-cyan-950/30"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500/35 via-purple-500/30 to-fuchsia-500/35 hover:from-cyan-500/50 hover:via-purple-500/40 hover:to-fuchsia-500/50 border border-cyan-400/50 text-cyan-50 text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shadow-[0_0_28px_-8px_rgba(34,230,255,0.65),0_0_24px_-10px_rgba(255,77,216,0.6)]"
           >
             {submitting ? (
               <>
